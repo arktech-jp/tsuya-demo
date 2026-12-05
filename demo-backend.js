@@ -2145,6 +2145,9 @@
       var TIME_TABS_DEFAULT = [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }];
       var TAB_NAME_MAX = 8;
       var TABS_MAX = 8;
+      var BAND_SLOTS = [5, 10, 15, 20, 30];
+      var BANDS_MAX = 6;
+      var CAP_MAX = 999;
       function reserveConfig(raw) {
         const r = raw && typeof raw === "object" ? raw : {};
         const int = (v, lo, hi, def) => Number.isInteger(v) && v >= lo && v <= hi ? v : def;
@@ -2171,8 +2174,69 @@
           prepBaseMin: int(r.prepBaseMin, 0, 60, 3),
           prepSecPerItem: int(r.prepSecPerItem, 5, 600, 45),
           noShowRefund: r.noShowRefund === true,
-          tabs: cleanTabs(r.tabs)
+          ...withBands(r.tabs)
         };
+      }
+      function withBands(raw) {
+        const timeBands = cleanBands(raw);
+        if (timeBands) return { timeBands, tabs: timeBands.map(({ name, from, to }) => ({ name, from, to })) };
+        return { timeBands: null, tabs: cleanTabs(raw) };
+      }
+      function hasBandFields(raw) {
+        return Array.isArray(raw) && raw.length > 0 && raw.every((t) => t && typeof t === "object" && "to" in t && "slot" in t && "cap" in t);
+      }
+      function cleanBands(raw) {
+        if (!hasBandFields(raw) || bandsProblem(raw)) return null;
+        return raw.map((t) => ({ name: t.name.normalize("NFKC").trim(), from: hm(toMin(t.from)), to: hm(toMin(t.to)), slot: t.slot, cap: t.cap })).sort((a, b) => toMin(a.from) - toMin(b.from));
+      }
+      function bandsProblem(list, store) {
+        if (!Array.isArray(list) || !list.length) return "\u6642\u9593\u5E2F\u30921\u3064\u4EE5\u4E0A\u5165\u308C\u3066\u304F\u3060\u3055\u3044";
+        if (list.length > BANDS_MAX) return `\u6642\u9593\u5E2F\u306F${BANDS_MAX}\u3064\u307E\u3067\u3067\u3059`;
+        const rows = [];
+        for (const t of list) {
+          if (!t || typeof t !== "object") return "\u6642\u9593\u5E2F\u306E\u5F62\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093";
+          const name = typeof t.name === "string" ? t.name.normalize("NFKC").trim() : "";
+          const label = name ? `\u300C${name}\u300D` : "\u540D\u524D\u306E\u7121\u3044\u6642\u9593\u5E2F";
+          if (!name || [...name].length > TAB_NAME_MAX || BAD_CHARS.test(name)) return `\u6642\u9593\u5E2F\u306E\u540D\u524D\u306F1\u301C${TAB_NAME_MAX}\u6587\u5B57\u306B\u3057\u3066\u304F\u3060\u3055\u3044\uFF08< > \u306F\u4F7F\u3048\u307E\u305B\u3093\uFF09`;
+          const from = toMin(t.from), to = toMin(t.to);
+          if (from == null || to == null) return `${label}\u306E\u306F\u3058\u307E\u308A\u3068\u304A\u308F\u308A\u306E\u6642\u523B\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044`;
+          if (to <= from) return `${label}\u306F\u3001\u304A\u308F\u308A\u3092\u306F\u3058\u307E\u308A\u3088\u308A\u5F8C\u306B\u3057\u3066\u304F\u3060\u3055\u3044`;
+          if (!BAND_SLOTS.includes(t.slot)) return `${label}\u306E\u30DE\u30B9\u306E\u6642\u9593\u5E45\u306F ${BAND_SLOTS.join("\u30FB")} \u5206\u304B\u3089\u9078\u3093\u3067\u304F\u3060\u3055\u3044`;
+          if (!Number.isInteger(t.cap) || t.cap < 0 || t.cap > CAP_MAX) return `${label}\u306E1\u30DE\u30B9\u306E\u6570\u306F0\u301C${CAP_MAX}\u306B\u3057\u3066\u304F\u3060\u3055\u3044`;
+          if ((to - from) % t.slot) return `${label}\u306E\u9577\u3055\uFF08${len(to - from)}\uFF09\u304C ${t.slot}\u5206\u306E\u30DE\u30B9\u3067\u5272\u308A\u5207\u308C\u307E\u305B\u3093\u3002\u6642\u523B\u304B\u6642\u9593\u5E45\u3092\u76F4\u3057\u3066\u304F\u3060\u3055\u3044`;
+          rows.push({ name, label, from, to });
+        }
+        rows.sort((a, b) => a.from - b.from);
+        if (new Set(rows.map((r) => r.name)).size !== rows.length) return "\u6642\u9593\u5E2F\u306E\u540D\u524D\u304C\u540C\u3058\u3082\u306E\u304C\u3042\u308A\u307E\u3059\u3002\u5225\u306E\u540D\u524D\u306B\u3057\u3066\u304F\u3060\u3055\u3044";
+        for (let i = 1; i < rows.length; i++) {
+          const a = rows[i - 1], b = rows[i];
+          if (b.from < a.to) return `${b.label}\u304C${a.label}\u3068\u91CD\u306A\u3063\u3066\u3044\u307E\u3059\uFF08${hm(b.from)}\u301C${hm(Math.min(a.to, b.to))}\uFF09`;
+          if (b.from > a.to) return `${a.label}\u3068${b.label}\u306E\u9593\uFF08${hm(a.to)}\u301C${hm(b.from)}\uFF09\u304C\u7A7A\u3044\u3066\u3044\u307E\u3059\u3002\u7D9A\u3051\u3066\u4E26\u3079\u3066\u304F\u3060\u3055\u3044`;
+        }
+        if (store) {
+          const open = toMin(store.open) ?? 600, close = toMin(store.close) ?? 1140;
+          const first = rows[0], lastRow = rows[rows.length - 1];
+          if (first.from < open) return `${first.label}\u306E\u306F\u3058\u307E\u308A\uFF08${hm(first.from)}\uFF09\u304C\u958B\u5E97\uFF08${hm(open)}\uFF09\u306E\u524D\u3067\u3059`;
+          if (lastRow.to > close) return `${lastRow.label}\u306E\u304A\u308F\u308A\uFF08${hm(lastRow.to)}\uFF09\u304C\u9589\u5E97\uFF08${hm(close)}\uFF09\u306E\u5F8C\u3067\u3059`;
+        }
+        return null;
+      }
+      function len(min) {
+        const h = Math.floor(min / 60), m = min % 60;
+        return (h ? h + "\u6642\u9593" : "") + (m ? m + "\u5206" : "");
+      }
+      function bandsFromLegacy(cfg, store) {
+        const open = toMin(store && store.open) ?? 600, close = toMin(store && store.close) ?? 1140;
+        const tabs = cleanTabs(cfg.tabs);
+        const out = [];
+        tabs.forEach((t, i) => {
+          const from = Math.max(open, toMin(t.from)), to = Math.min(close, i + 1 < tabs.length ? toMin(tabs[i + 1].from) : close);
+          if (to <= from) return;
+          const slot = BAND_SLOTS.find((w) => w === cfg.slot && (to - from) % w === 0) || 5;
+          out.push({ name: t.name, from: hm(from), to: hm(to), slot, cap: cfg.cap });
+        });
+        if (out.length && toMin(out[0].from) > open) out[0].from = hm(open);
+        return out;
       }
       function cleanTabs(raw) {
         const seen = /* @__PURE__ */ new Set();
@@ -2181,10 +2245,11 @@
           const name = t.name.normalize("NFKC").trim();
           const from = toMin(t.from);
           if (!name || [...name].length > TAB_NAME_MAX || BAD_CHARS.test(name) || from == null) return null;
-          return { name, from: hm(from), min: from };
+          const to = toMin(t.to);
+          return { name, from: hm(from), min: from, ...to != null && to > from ? { to: hm(to) } : {} };
         }).filter(Boolean).sort((a, b) => a.min - b.min).filter((t) => seen.has(t.min) ? false : (seen.add(t.min), true)).slice(0, TABS_MAX);
         const list = out.length ? out : TIME_TABS_DEFAULT.map((t) => ({ ...t, min: toMin(t.from) }));
-        return list.map(({ name, from }) => ({ name, from }));
+        return list.map(({ name, from, to }) => to ? { name, from, to } : { name, from });
       }
       function slotTabs(tabs, slots) {
         const t = cleanTabs(tabs).map((x) => ({ ...x, min: toMin(x.from), slots: [] }));
@@ -2193,7 +2258,7 @@
           for (let i = 0; i < t.length; i++) if (s.min >= t[i].min) k = i;
           t[k].slots.push(s);
         }
-        return t.map((x, i) => ({ name: x.name, from: x.from, to: i + 1 < t.length ? t[i + 1].from : null, slots: x.slots })).filter((x) => x.slots.length);
+        return t.map((x, i) => ({ name: x.name, from: x.from, to: x.to || (i + 1 < t.length ? t[i + 1].from : null), slots: x.slots })).filter((x) => x.slots.length);
       }
       function toMin(s) {
         if (typeof s !== "string" || !/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(s)) return null;
@@ -2227,10 +2292,45 @@
       function slotStarts(store, cfg) {
         const open = toMin(store && store.open) ?? 600, close = toMin(store && store.close) ?? 1140;
         const out = [];
+        if (cfg.timeBands) {
+          for (const b of cfg.timeBands) {
+            if (!b.cap) continue;
+            const end = Math.min(toMin(b.to), close);
+            for (let m = toMin(b.from); m + b.slot <= end; m += b.slot) if (m >= open) out.push(m);
+          }
+          return out;
+        }
         for (let m = Math.ceil(open / cfg.slot) * cfg.slot; m + cfg.slot <= close; m += cfg.slot) out.push(m);
         return out;
       }
+      function bandAt(cfg, min) {
+        return (cfg.timeBands || []).find((b) => min >= toMin(b.from) && min < toMin(b.to)) || null;
+      }
+      function slotOf(cfg, min) {
+        const b = bandAt(cfg, min);
+        if (b) {
+          const f = toMin(b.from);
+          return { start: f + Math.floor((min - f) / b.slot) * b.slot, width: b.slot, band: b };
+        }
+        return { start: Math.floor(min / cfg.slot) * cfg.slot, width: cfg.slot, band: null };
+      }
+      function sumRange(map, start, width) {
+        let n = 0;
+        if (!map || typeof map !== "object") return 0;
+        for (const [k, v] of Object.entries(map)) {
+          if (!/^\d{4}$/.test(k) || !Number.isInteger(v)) continue;
+          const m = Number(k.slice(0, 2)) * 60 + Number(k.slice(2));
+          if (m >= start && m < start + width) n += v;
+        }
+        return n;
+      }
+      function slotUsed(cfg, slotsDoc, min) {
+        const s = slotOf(cfg, min);
+        return sumRange(slotsDoc && slotsDoc.items, s.start, s.width);
+      }
       function slotCap(cfg, schedule, day, min) {
+        const tb = bandAt(cfg, min);
+        if (tb) return tb.cap;
         const b = cfg.bands.find((x) => min >= toMin(x.from) && min < toMin(x.to));
         if (b) return b.cap;
         if (schedule && inWindows(schedule, jstDate(day, min))) return cfg.peakCap;
@@ -2274,17 +2374,24 @@
         return { ok: true, type: "slot", day: p.day, min, at };
       }
       function slotRoom({ cfg, schedule, day, min, slotsDoc, need }) {
-        const key = hhmm(Math.floor(min / cfg.slot) * cfg.slot);
-        const used = slotsDoc && slotsDoc.items && Number.isInteger(slotsDoc.items[key]) ? slotsDoc.items[key] : 0;
-        const cap = slotCap(cfg, schedule, day, Math.floor(min / cfg.slot) * cfg.slot);
+        const s = slotOf(cfg, min);
+        const key = hhmm(s.start);
+        const used = sumRange(slotsDoc && slotsDoc.items, s.start, s.width);
+        const cap = slotCap(cfg, schedule, day, s.start);
         const left = Math.max(0, cap - used);
         if (need > left) return { ok: false, code: "slot-full", left, cap, key };
         if (cfg.per5 > 0) {
-          const k5 = bucket5(min);
-          const n5 = slotsDoc && slotsDoc.orders5 && Number.isInteger(slotsDoc.orders5[k5]) ? slotsDoc.orders5[k5] : 0;
-          if (n5 + 1 > cfg.per5) return { ok: false, code: "busy-5min", left, cap, key };
+          const b5 = Math.floor(min / 5) * 5;
+          const [from, width, max] = s.band ? [s.start, s.width, cfg.per5 * (s.width / 5)] : [b5, 5, cfg.per5];
+          const n5 = sumRange(slotsDoc && slotsDoc.orders5, from, width);
+          if (n5 + 1 > max) return { ok: false, code: "busy-5min", left, cap, key };
         }
         return { ok: true, left, cap, key };
+      }
+      var LIVE_RESERVATION = ["hold", "paying", "review", "confirmed"];
+      function offGrid(reservations, cfg, store) {
+        const starts = new Set(slotStarts(store, cfg));
+        return (reservations || []).filter((r) => r && r.type === "slot" && LIVE_RESERVATION.includes(r.status) && Number.isInteger(r.pickupMin) && !starts.has(r.pickupMin));
       }
       function slotList({ cfg, store, schedule, day, slotsDoc, now: now2, need = 0 }) {
         return slotStarts(store, cfg).map((min) => {
@@ -2364,6 +2471,29 @@
         }
         return { cart, gone, optsGone };
       }
+      var PREFS_KEY = "tsuya-prefs";
+      function cleanPrefTab(t) {
+        if (typeof t !== "string") return "";
+        const n = t.normalize("NFKC").trim();
+        return n && [...n].length <= TAB_NAME_MAX && !BAD_CHARS.test(n) ? n : "";
+      }
+      function prefsToKeep(p) {
+        const x = p && typeof p === "object" ? p : {};
+        const out = { v: 1, name: cleanName(x.name) || "", pick: PICKUP_TYPES.includes(x.pick) ? x.pick : "", tab: cleanPrefTab(x.tab) };
+        return out.name || out.pick || out.tab ? out : null;
+      }
+      function prefsFromKept(raw) {
+        let k = raw;
+        if (typeof raw === "string") {
+          try {
+            k = JSON.parse(raw);
+          } catch (e) {
+            return null;
+          }
+        }
+        if (!k || typeof k !== "object" || k.v !== 1) return null;
+        return { name: cleanName(k.name) || "", pick: PICKUP_TYPES.includes(k.pick) ? k.pick : "", tab: cleanPrefTab(k.tab) };
+      }
       function appNoText(n) {
         return "A" + String(n).padStart(2, "0");
       }
@@ -2439,11 +2569,26 @@
         RESERVE_RATE,
         OPEN_HOLDS_MAX,
         RESERVE_REJECT,
+        PREFS_KEY,
+        prefsToKeep,
+        prefsFromKept,
         TIME_TABS_DEFAULT,
         TAB_NAME_MAX,
         TABS_MAX,
         cleanTabs,
         slotTabs,
+        BAND_SLOTS,
+        BANDS_MAX,
+        CAP_MAX,
+        cleanBands,
+        bandsProblem,
+        bandsFromLegacy,
+        hasBandFields,
+        bandAt,
+        slotOf,
+        sumRange,
+        slotUsed,
+        offGrid,
         CART_KEEP_MS,
         CART_KEY,
         cartToKeep,
@@ -3620,6 +3765,7 @@
         checkPickup,
         slotRoom,
         slotList,
+        slotCap,
         cleanName,
         linesProblem,
         cleanLines,
@@ -3718,7 +3864,8 @@
         }
         const queue = await kitchenQueue(db2, storeId, today);
         const waitMin = waitMinutes(S2.cfg, queue, need);
-        const asapOpen = !!S2.cfg.asap && checkPickup({ type: "asap" }, { cfg: S2.cfg, store: S2.store, now: now2, cutoff: S2.cutoff, waitMin }).ok;
+        const pk = S2.cfg.asap ? checkPickup({ type: "asap" }, { cfg: S2.cfg, store: S2.store, now: now2, cutoff: S2.cutoff, waitMin }) : { ok: false };
+        const asapOpen = !!pk.ok && slotCap(S2.cfg, S2.schedule, pk.day, pk.min) > 0;
         return {
           ok: true,
           storeName: S2.store.name || "",
