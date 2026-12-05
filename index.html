@@ -33,7 +33,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .num{font-family:var(--num);font-variant-numeric:tabular-nums}
-.in{max-width:1080px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px))}
+/* 左右の余白（--gut）。人気の横すべりも同じ余白にそろえる（0019） */
+:root{--gut:max(16px,env(safe-area-inset-left,0px))}
+.in{max-width:1080px;margin:0 auto;padding-inline:var(--gut)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -63,12 +65,14 @@ main{padding-bottom:130px}
 
 .mtabs{position:sticky;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:40;background:rgba(246,243,236,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:10px}.tabs::-webkit-scrollbar{display:none}
-.tabs button{height:40px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:.92rem;color:var(--muted);white-space:nowrap}
+.tabs button{height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:.92rem;color:var(--muted);white-space:nowrap}
 .tabs button[aria-current="true"]{background:var(--sumi);border-color:var(--sumi);color:var(--on)}
 .sec{padding-top:30px;scroll-margin-top:130px}
 .sec h2{margin:0 0 14px;font-family:var(--mincho);font-weight:800;font-size:1.45rem;letter-spacing:.06em}
 /* 人気：横にすべる大きな写真 */
-.pop{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}.pop::-webkit-scrollbar{display:none}
+.pop{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin-inline:calc(-1 * var(--gut));padding-inline:var(--gut) 0;scroll-padding-inline:var(--gut);scrollbar-width:none;overscroll-behavior-x:contain}.pop::-webkit-scrollbar{display:none}
+/* 最後の1枚の右にも同じ余白（右は padding ではなくこの空き＋間隔で作る。Safari は横すべりの右の padding を付けないことがあるため） */
+.pop::after{content:"";flex:0 0 calc(var(--gut) - 14px);min-width:1px}
 .pop .card{flex:0 0 min(78vw,340px);scroll-snap-align:start}
 .pop .ph{aspect-ratio:4/3}
 /* 一覧：写真が上、大きく */
@@ -97,7 +101,7 @@ main{padding-bottom:130px}
 @media(min-width:700px){.scrim{align-items:center;padding:20px}}
 .modal{background:var(--card);width:min(540px,100%);max-height:94vh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;overflow:hidden}
 @media(min-width:700px){.modal{border-radius:22px}}
-.m-scroll{overflow-y:auto}
+.m-scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .m-img{position:relative;aspect-ratio:4/3;background:var(--gold-t)}
 .m-img svg{display:block;width:100%;height:100%}
 .x{position:absolute;right:14px;top:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,253,248,.92);display:grid;place-items:center;font-size:1.2rem;box-shadow:var(--shadow)}
@@ -147,11 +151,11 @@ main{padding-bottom:130px}
 .dr-h{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
 .dr-h b{font-family:var(--mincho);font-size:1.3rem}
 .dr-h .x{position:static;box-shadow:none;border:1px solid var(--line)}
-.dr-b{flex:1;overflow-y:auto;padding:8px 20px}
+.dr-b{flex:1;overflow-y:auto;padding:8px 20px;overscroll-behavior:contain}
 .cl{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .cl .th{width:64px;height:64px;border-radius:12px;overflow:hidden}.cl .th svg{width:100%;height:100%;display:block}
 .cl .nm{font-weight:700}.cl .op{font-size:.8rem;color:var(--muted)}.cl .pr{font-family:var(--num);font-weight:700}
-.cl .st{gap:8px}.cl .st button{width:40px;height:40px;font-size:1.1rem}.cl .st b{min-width:20px;font-size:1rem}
+.cl .st{gap:6px}.cl .st button{width:44px;height:44px;font-size:1.1rem}.cl .st b{min-width:20px;font-size:1rem}
 .dr-f{padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .sum{display:flex;justify-content:space-between;font-weight:700;margin-bottom:12px}
 .empty{color:var(--muted);text-align:center;padding:30px 0}
@@ -185,7 +189,7 @@ main{padding-bottom:130px}
 .slip .rw span:first-child{color:var(--muted);font-size:.85rem;white-space:nowrap}
 .slip .rw span:last-child{text-align:right;font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--sumi);color:var(--on);border-radius:14px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:12px;z-index:200;box-shadow:var(--shadow);max-width:calc(100% - 32px);font-size:.92rem}
-.toast button{border:1px solid currentColor;border-radius:10px;min-height:40px;padding:0 12px;font-weight:700;white-space:nowrap}
+.toast button{border:1px solid currentColor;border-radius:10px;min-height:44px;padding:0 12px;font-weight:700;white-space:nowrap}
 
 /* 本番で足した所（0017） */
 .cartpill,.minepill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;height:44px;padding:0 16px;font-weight:700}
@@ -195,6 +199,7 @@ main{padding-bottom:130px}
 .asap span{font-size:.82rem;color:var(--muted)}
 .asap[aria-pressed="true"]{background:var(--sumi);border-color:var(--sumi);color:var(--on)}
 .asap[aria-pressed="true"] span{color:#e8e0cf}
+.asap:disabled{background:#ece6da;border-color:#ece6da;color:#a39a8a;cursor:default}.asap:disabled span{color:#8a8172}
 .again{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--gold-t);border:1px solid var(--gold);border-radius:16px;padding:12px 14px 12px 16px;width:100%;text-align:left;margin-top:10px}
 .again .lb{display:block;font-size:.76rem;font-weight:700;color:var(--muted)}
 .again b{display:block;font-size:.95rem}
@@ -209,6 +214,7 @@ main{padding-bottom:130px}
 .mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
 .mine-row{display:flex;flex-direction:column;gap:8px}
 .sumcard .ghost{min-height:48px}
+.ghost.sure{border-color:var(--warn);color:var(--warn);background:var(--warn-t)}
 .ds{display:block}
 
 </style>
