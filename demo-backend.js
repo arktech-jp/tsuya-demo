@@ -1139,6 +1139,7 @@
         // 予約（0017 でお客さんのアプリにした）：試作の項目に、枠の長さ 5分・締め切り 30分前（分で持つ）・支払いはアプリで事前（app）を入れ、
         //   時間帯ごとの1枠の数 bands・5分ごとの件数の上限 per5（0＝なし）・「今すぐ」asap・待ち時間の目安の式の数・来なかった予約の返金 noShowRefund を足した。
         //   使う時は shared/reserve.js の reserveConfig で整える（古い '1h'・'2h' の締め切りも読む）
+        //   tabs：受け取り時間の時間帯のタブ（0020。はじまりの時刻だけ。おわりは次のタブ・最後は閉店）
         reserve: {
           on: false,
           slot: 5,
@@ -1153,7 +1154,8 @@
           asap: true,
           prepBaseMin: 3,
           prepSecPerItem: 45,
-          noShowRefund: false
+          noShowRefund: false,
+          tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }]
         },
         delivery: {
           pausedUntil: "",
@@ -2140,6 +2142,9 @@
       var PAUSE_MAX_MIN = 180;
       var RESERVE_RATE = { perDevicePerWindow: 5, windowMs: 10 * 60 * 1e3, blockMs: 30 * 60 * 1e3 };
       var OPEN_HOLDS_MAX = 2;
+      var TIME_TABS_DEFAULT = [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }];
+      var TAB_NAME_MAX = 8;
+      var TABS_MAX = 8;
       function reserveConfig(raw) {
         const r = raw && typeof raw === "object" ? raw : {};
         const int = (v, lo, hi, def) => Number.isInteger(v) && v >= lo && v <= hi ? v : def;
@@ -2165,8 +2170,30 @@
           asap: r.asap !== false,
           prepBaseMin: int(r.prepBaseMin, 0, 60, 3),
           prepSecPerItem: int(r.prepSecPerItem, 5, 600, 45),
-          noShowRefund: r.noShowRefund === true
+          noShowRefund: r.noShowRefund === true,
+          tabs: cleanTabs(r.tabs)
         };
+      }
+      function cleanTabs(raw) {
+        const seen = /* @__PURE__ */ new Set();
+        const out = (Array.isArray(raw) ? raw : []).map((t) => {
+          if (!t || typeof t !== "object" || typeof t.name !== "string") return null;
+          const name = t.name.normalize("NFKC").trim();
+          const from = toMin(t.from);
+          if (!name || [...name].length > TAB_NAME_MAX || BAD_CHARS.test(name) || from == null) return null;
+          return { name, from: hm(from), min: from };
+        }).filter(Boolean).sort((a, b) => a.min - b.min).filter((t) => seen.has(t.min) ? false : (seen.add(t.min), true)).slice(0, TABS_MAX);
+        const list = out.length ? out : TIME_TABS_DEFAULT.map((t) => ({ ...t, min: toMin(t.from) }));
+        return list.map(({ name, from }) => ({ name, from }));
+      }
+      function slotTabs(tabs, slots) {
+        const t = cleanTabs(tabs).map((x) => ({ ...x, min: toMin(x.from), slots: [] }));
+        for (const s of slots || []) {
+          let k = 0;
+          for (let i = 0; i < t.length; i++) if (s.min >= t[i].min) k = i;
+          t[k].slots.push(s);
+        }
+        return t.map((x, i) => ({ name: x.name, from: x.from, to: i + 1 < t.length ? t[i + 1].from : null, slots: x.slots })).filter((x) => x.slots.length);
       }
       function toMin(s) {
         if (typeof s !== "string" || !/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(s)) return null;
@@ -2287,6 +2314,56 @@
       function cleanLines(lines) {
         return lines.map((l) => ({ id: l.id, q: l.q, opts: Array.isArray(l.opts) ? l.opts.slice() : [] }));
       }
+      var CART_KEEP_MS = 30 * 60 * 1e3;
+      var CART_KEY = "tsuya-cart";
+      var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+      var cartLine = (l) => ({ id: l.id, q: l.q, opts: Array.isArray(l.opts) ? l.opts.slice() : [] });
+      function cartToKeep(cart, items, at) {
+        const byId = new Map((items || []).map((i) => [i.id, i]));
+        const lines = (cart || []).slice(0, LINES_MAX).map((l) => ({ ...cartLine(l), name: String((byId.get(l.id) || {}).name || "").slice(0, 40) }));
+        return lines.length ? { v: 1, at, lines } : null;
+      }
+      function cartFromKept(raw, now2) {
+        let k = raw;
+        if (typeof raw === "string") {
+          try {
+            k = JSON.parse(raw);
+          } catch (e) {
+            return null;
+          }
+        }
+        if (!k || typeof k !== "object" || k.v !== 1 || !Number.isFinite(k.at) || !Array.isArray(k.lines)) return null;
+        const t = now2 instanceof Date ? now2.getTime() : now2;
+        if (t - k.at > CART_KEEP_MS || k.at - t > 6e4) return null;
+        if (!k.lines.length || k.lines.length > LINES_MAX) return null;
+        const lines = [];
+        for (const l of k.lines) {
+          if (!l || typeof l !== "object" || typeof l.id !== "string" || !ID_RE.test(l.id) || !Number.isInteger(l.q) || l.q < 1 || l.q > ITEMS_MAX) return null;
+          if (l.opts != null && (!Array.isArray(l.opts) || l.opts.length > 10 || l.opts.some((o) => typeof o !== "string" || !ID_RE.test(o)))) return null;
+          lines.push({ id: l.id, q: l.q, opts: (l.opts || []).slice(), name: typeof l.name === "string" ? l.name.slice(0, 40) : "" });
+        }
+        return { at: k.at, lines };
+      }
+      function cartAgainstMenu(lines, menu) {
+        const items = new Map((menu && menu.items || []).map((i) => [i.id, i]));
+        const opts = new Set((menu && menu.opts || []).map((o) => o.id));
+        const cart = [], gone = [];
+        let optsGone = false;
+        for (const l of lines || []) {
+          const it = items.get(l.id);
+          if (!it) {
+            gone.push(l);
+            continue;
+          }
+          const ok2 = (l.opts || []).filter((o) => opts.has(o) && Array.isArray(it.opts) && it.opts.includes(o));
+          if (ok2.length !== (l.opts || []).length) optsGone = true;
+          const key = ok2.slice().sort().join();
+          const same = cart.find((x) => x.id === l.id && x.opts.slice().sort().join() === key);
+          if (same) same.q = Math.min(ITEMS_MAX, same.q + l.q);
+          else cart.push({ id: l.id, q: l.q, opts: ok2 });
+        }
+        return { cart, gone, optsGone };
+      }
       function appNoText(n) {
         return "A" + String(n).padStart(2, "0");
       }
@@ -2362,6 +2439,16 @@
         RESERVE_RATE,
         OPEN_HOLDS_MAX,
         RESERVE_REJECT,
+        TIME_TABS_DEFAULT,
+        TAB_NAME_MAX,
+        TABS_MAX,
+        cleanTabs,
+        slotTabs,
+        CART_KEEP_MS,
+        CART_KEY,
+        cartToKeep,
+        cartFromKept,
+        cartAgainstMenu,
         reserveConfig,
         toMin,
         hm,
@@ -3643,6 +3730,8 @@
           slot: S2.cfg.slot,
           cutoff: S2.cfg.cutoff,
           itemsMax: ITEMS_MAX,
+          tabs: S2.cfg.tabs,
+          // 受け取り時間の時間帯のタブ（0020）
           menu: publicMenu(S2.menu, items),
           days,
           today,
@@ -4197,7 +4286,7 @@
   // demo-plan:plan.json
   var require_plan = __commonJS({
     "demo-plan:plan.json"(exports, module) {
-      module.exports = [{ path: "templates/default", data: { config: { menu: { cats: [], opts: [], draft: false }, pricing: { rule: "same", round: "1", openPrice: { on: false } }, schedule: { auto: true, windows: [] }, store: { name: "", company: "", address: "", tel: "", receiptMsg: "", open: "10:00", close: "19:00", floatR1: 3e4, floatR2: 3e4, thYellow: 2, thRed: 4, dayCutoff: "04:00" }, devices: { ipads: [], printers: [], terminals: [] }, reserve: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false }, delivery: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } }, ui: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } }, staff: { names: [] }, print: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, locked: { tax: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" }, invoice: { number: "" }, payment: { provider: "square", methods: ["cash", "card", "ic", "qr"] }, openPrice: { on: false, min: 1, max: 99999 }, close: { alertYen: 1e3 }, export: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, note: "\u8A66\u4F5C\uFF08prototype/src\uFF09\u306E\u521D\u671F\u5024\u304B\u3089\u4F5C\u3063\u305F\u5168\u5E97\u5171\u901A\u306E\u578B", source: "prototype" } }, { path: "tenants/demo", data: { status: "active", name: "\u898B\u672C\u306E\u5E97\uFF08\u67B6\u7A7A\uFF09", features: { reserve: true, delivery: true, stock: true, eatIn: true } } }, { path: "stores/demo/config/devices", data: { ipads: [{ id: "p1", name: "iPad 1", role: "\u30EC\u30B81" }, { id: "p2", name: "iPad 2", role: "\u30EC\u30B82" }, { id: "p3", name: "iPad 3", role: "\u30AD\u30C3\u30C1\u30F3" }, { id: "p4", name: "iPad 4\uFF08\u4E88\u5099\uFF09", role: "\u53D7\u3051\u6E21\u3057\u8868\u793A" }], printers: [{ id: "k", place: "\u30AD\u30C3\u30C1\u30F3", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r1", place: "\u30EC\u30B81", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r2", place: "\u30EC\u30B82", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }], terminals: [{ id: "t1", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 1", reg: "r1" }, { id: "t2", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 2", reg: "r2" }] } }, { path: "stores/demo/config/menu", data: { cats: [{ id: "onigiri", name: "\u304A\u306B\u304E\u308A", color: "oni" }, { id: "side", name: "\u6C41\u7269\u30FB\u304A\u304B\u305A", color: "side" }, { id: "drink", name: "\u30C9\u30EA\u30F3\u30AF", color: "drink" }], opts: [], draft: true } }, { path: "stores/demo/config/pricing", data: { rule: "same", round: "1" } }, { path: "stores/demo/config/schedule", data: { auto: false, windows: [] } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", company: "\u30C8\u30E9\u30B9\u30C8\u30A2\u30FC\u30AF\u5408\u540C\u4F1A\u793E", dayCutoff: "04:00" } }, { path: "stores/demo/items/hoji", data: { cat: "drink", name: "\u307B\u3046\u3058\u8336", ab: "\u307B", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 20 } }, { path: "stores/demo/items/ikura", data: { cat: "onigiri", name: "\u3044\u304F\u3089", ab: "\u3044", price: 480, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 80 } }, { path: "stores/demo/items/kara3", data: { cat: "side", name: "\u5510\u63DA\u3052 3\u500B", ab: "\u63DA", price: 380, kind: "both", opts: [], active: true, prep: 4, alert: 1, order: 40 } }, { path: "stores/demo/items/karaage", data: { cat: "onigiri", name: "\u5510\u63DA\u3052", ab: "\u5510", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 60 } }, { path: "stores/demo/items/konbu", data: { cat: "onigiri", name: "\u6606\u5E03", ab: "\u6606", price: 250, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 30 } }, { path: "stores/demo/items/mentai", data: { cat: "onigiri", name: "\u660E\u592A\u5B50", ab: "\u660E", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 50 } }, { path: "stores/demo/items/miso", data: { cat: "side", name: "\u5473\u564C\u6C41", ab: "\u5473", price: 200, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 20 } }, { path: "stores/demo/items/sake", data: { cat: "onigiri", name: "\u9BAD", ab: "\u9BAD", price: 280, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 10 } }, { path: "stores/demo/items/shio", data: { cat: "onigiri", name: "\u5869\u3080\u3059\u3073", ab: "\u5869", price: 200, kind: "both", opts: [], active: true, prep: 12, alert: 3, order: 70 } }, { path: "stores/demo/items/tamago", data: { cat: "side", name: "\u5375\u713C\u304D", ab: "\u5375", price: 200, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 30 } }, { path: "stores/demo/items/tea", data: { cat: "drink", name: "\u7DD1\u8336", ab: "\u7DD1", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 10 } }, { path: "stores/demo/items/tonjiru", data: { cat: "side", name: "\u8C5A\u6C41", ab: "\u8C5A", price: 350, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 10 } }, { path: "stores/demo/items/tuna", data: { cat: "onigiri", name: "\u30C4\u30CA\u30DE\u30E8", ab: "\u30C4", price: 280, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 40 } }, { path: "stores/demo/items/ume", data: { cat: "onigiri", name: "\u6885", ab: "\u6885", price: 250, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 20 } }, { path: "stores/demo/config/reserve", data: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false } }, { path: "stores/demo/config/delivery", data: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } } }, { path: "stores/demo/config/ui", data: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } } }, { path: "stores/demo/config/staff", data: { names: ["\u898B\u672C \u306F\u306A\u3053", "\u898B\u672C \u305F\u308D\u3046"] } }, { path: "stores/demo/config/print", data: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, { path: "stores/demo/locked/tax", data: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" } }, { path: "stores/demo/locked/invoice", data: { number: "" } }, { path: "stores/demo/locked/payment", data: { provider: "square", methods: ["cash", "card", "ic", "qr"] } }, { path: "stores/demo/locked/openPrice", data: { on: false, min: 1, max: 99999 } }, { path: "stores/demo/locked/close", data: { alertYen: 1e3 } }, { path: "stores/demo/locked/export", data: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, { path: "tenants/demo", data: { status: "active" } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", open: "07:00", close: "19:00" }, merge: true }, { path: "stores/demo/config/reserve", data: { on: true, slot: 5, cap: 20, cutoff: 30, days: 3, lead: 15 } }, { path: "stores/demo/locked/payment", data: { squareLocationId: "DEMO", squareAppId: "sandbox-sq0idb-demo" } }];
+      module.exports = [{ path: "templates/default", data: { config: { menu: { cats: [], opts: [], draft: false }, pricing: { rule: "same", round: "1", openPrice: { on: false } }, schedule: { auto: true, windows: [] }, store: { name: "", company: "", address: "", tel: "", receiptMsg: "", open: "10:00", close: "19:00", floatR1: 3e4, floatR2: 3e4, thYellow: 2, thRed: 4, dayCutoff: "04:00" }, devices: { ipads: [], printers: [], terminals: [] }, reserve: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] }, delivery: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } }, ui: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } }, staff: { names: [] }, print: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, locked: { tax: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" }, invoice: { number: "" }, payment: { provider: "square", methods: ["cash", "card", "ic", "qr"] }, openPrice: { on: false, min: 1, max: 99999 }, close: { alertYen: 1e3 }, export: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, note: "\u8A66\u4F5C\uFF08prototype/src\uFF09\u306E\u521D\u671F\u5024\u304B\u3089\u4F5C\u3063\u305F\u5168\u5E97\u5171\u901A\u306E\u578B", source: "prototype" } }, { path: "tenants/demo", data: { status: "active", name: "\u898B\u672C\u306E\u5E97\uFF08\u67B6\u7A7A\uFF09", features: { reserve: true, delivery: true, stock: true, eatIn: true } } }, { path: "stores/demo/config/devices", data: { ipads: [{ id: "p1", name: "iPad 1", role: "\u30EC\u30B81" }, { id: "p2", name: "iPad 2", role: "\u30EC\u30B82" }, { id: "p3", name: "iPad 3", role: "\u30AD\u30C3\u30C1\u30F3" }, { id: "p4", name: "iPad 4\uFF08\u4E88\u5099\uFF09", role: "\u53D7\u3051\u6E21\u3057\u8868\u793A" }], printers: [{ id: "k", place: "\u30AD\u30C3\u30C1\u30F3", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r1", place: "\u30EC\u30B81", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r2", place: "\u30EC\u30B82", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }], terminals: [{ id: "t1", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 1", reg: "r1" }, { id: "t2", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 2", reg: "r2" }] } }, { path: "stores/demo/config/menu", data: { cats: [{ id: "onigiri", name: "\u304A\u306B\u304E\u308A", color: "oni" }, { id: "side", name: "\u6C41\u7269\u30FB\u304A\u304B\u305A", color: "side" }, { id: "drink", name: "\u30C9\u30EA\u30F3\u30AF", color: "drink" }], opts: [], draft: true } }, { path: "stores/demo/config/pricing", data: { rule: "same", round: "1" } }, { path: "stores/demo/config/schedule", data: { auto: false, windows: [] } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", company: "\u30C8\u30E9\u30B9\u30C8\u30A2\u30FC\u30AF\u5408\u540C\u4F1A\u793E", dayCutoff: "04:00" } }, { path: "stores/demo/items/hoji", data: { cat: "drink", name: "\u307B\u3046\u3058\u8336", ab: "\u307B", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 20 } }, { path: "stores/demo/items/ikura", data: { cat: "onigiri", name: "\u3044\u304F\u3089", ab: "\u3044", price: 480, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 80 } }, { path: "stores/demo/items/kara3", data: { cat: "side", name: "\u5510\u63DA\u3052 3\u500B", ab: "\u63DA", price: 380, kind: "both", opts: [], active: true, prep: 4, alert: 1, order: 40 } }, { path: "stores/demo/items/karaage", data: { cat: "onigiri", name: "\u5510\u63DA\u3052", ab: "\u5510", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 60 } }, { path: "stores/demo/items/konbu", data: { cat: "onigiri", name: "\u6606\u5E03", ab: "\u6606", price: 250, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 30 } }, { path: "stores/demo/items/mentai", data: { cat: "onigiri", name: "\u660E\u592A\u5B50", ab: "\u660E", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 50 } }, { path: "stores/demo/items/miso", data: { cat: "side", name: "\u5473\u564C\u6C41", ab: "\u5473", price: 200, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 20 } }, { path: "stores/demo/items/sake", data: { cat: "onigiri", name: "\u9BAD", ab: "\u9BAD", price: 280, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 10 } }, { path: "stores/demo/items/shio", data: { cat: "onigiri", name: "\u5869\u3080\u3059\u3073", ab: "\u5869", price: 200, kind: "both", opts: [], active: true, prep: 12, alert: 3, order: 70 } }, { path: "stores/demo/items/tamago", data: { cat: "side", name: "\u5375\u713C\u304D", ab: "\u5375", price: 200, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 30 } }, { path: "stores/demo/items/tea", data: { cat: "drink", name: "\u7DD1\u8336", ab: "\u7DD1", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 10 } }, { path: "stores/demo/items/tonjiru", data: { cat: "side", name: "\u8C5A\u6C41", ab: "\u8C5A", price: 350, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 10 } }, { path: "stores/demo/items/tuna", data: { cat: "onigiri", name: "\u30C4\u30CA\u30DE\u30E8", ab: "\u30C4", price: 280, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 40 } }, { path: "stores/demo/items/ume", data: { cat: "onigiri", name: "\u6885", ab: "\u6885", price: 250, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 20 } }, { path: "stores/demo/config/reserve", data: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] } }, { path: "stores/demo/config/delivery", data: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } } }, { path: "stores/demo/config/ui", data: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } } }, { path: "stores/demo/config/staff", data: { names: ["\u898B\u672C \u306F\u306A\u3053", "\u898B\u672C \u305F\u308D\u3046"] } }, { path: "stores/demo/config/print", data: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, { path: "stores/demo/locked/tax", data: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" } }, { path: "stores/demo/locked/invoice", data: { number: "" } }, { path: "stores/demo/locked/payment", data: { provider: "square", methods: ["cash", "card", "ic", "qr"] } }, { path: "stores/demo/locked/openPrice", data: { on: false, min: 1, max: 99999 } }, { path: "stores/demo/locked/close", data: { alertYen: 1e3 } }, { path: "stores/demo/locked/export", data: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, { path: "tenants/demo", data: { status: "active" } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", open: "07:00", close: "19:00" }, merge: true }, { path: "stores/demo/config/reserve", data: { on: true, slot: 5, cap: 20, cutoff: 30, days: 3, lead: 15 } }, { path: "stores/demo/locked/payment", data: { squareLocationId: "DEMO", squareAppId: "sandbox-sq0idb-demo" } }];
     }
   });
 
