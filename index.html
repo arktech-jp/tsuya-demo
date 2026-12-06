@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>成城 つや ご注文・ご予約（体験版）</title>
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.webmanifest?v=de065177e9">
+<link rel="manifest" href="manifest.webmanifest?v=afe58acd01">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="成城 つや">
 <meta name="theme-color" content="#f6f3ec">
 <link rel="icon" href="img/logo.png">
-<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=de065177e9">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=de065177e9">
+<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=afe58acd01">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=afe58acd01">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Noto+Sans+JP:wght@400;500;700&family=Inter:wght@500;700&display=swap">
@@ -42,24 +42,22 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 
 
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:rgba(246,243,236,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.top .in{display:flex;align-items:center;justify-content:space-between;height:60px;gap:12px}
-.brand{display:flex;align-items:center;gap:10px;font-family:var(--mincho);font-weight:800;font-size:1.15rem;letter-spacing:.1em}
-.brand img{width:40px;height:40px}
+.top .in{display:flex;align-items:center;justify-content:flex-end;height:60px;gap:12px}
+/* 横長のロゴの帯（0023）：一番上の段（ご注文の一覧・カート）の下。高さ84px（下の線を含む）、ロゴは高さ50pxで左右・上下とも真ん中 */
+.band{height:84px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);box-sizing:border-box}
+.band img{display:block;height:50px;width:auto;max-width:calc(100% - 32px);object-fit:contain}
 .cartpill{display:inline-flex;align-items:center;gap:8px;background:var(--sumi);color:var(--on);border-radius:999px;height:44px;padding:0 18px;font-weight:700}
 .cartpill svg{width:18px;height:18px}
 
 
 main{padding-bottom:130px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:center;padding-block:22px 8px}
-@media(min-width:760px){.hero{grid-template-columns:240px minmax(0,1fr);gap:36px;padding-block:36px 12px}}
-.hero .logo{width:min(200px,38vw);aspect-ratio:1;margin:0 auto;border-radius:50%;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center}
-.hero .logo img{width:88%}
-.hero h1{margin:0;font-family:var(--mincho);font-weight:800;font-size:clamp(1.9rem,5vw,2.6rem);line-height:1.1;letter-spacing:.08em;text-align:center}
-.hero .sub{margin:6px 0 14px;color:var(--muted);text-align:center}.hero .sub .num{white-space:nowrap}
-@media(min-width:760px){.hero h1,.hero .sub{text-align:left}}
+/* 受け取りの欄と「いつもの」（0023：上の大きなロゴ・店名の見出しはなくした） */
+.hero{display:flex;flex-direction:column;padding-block:12px 4px}
+@media(min-width:760px){.hero{max-width:560px;padding-block:20px 8px}}
 .ticket{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px 12px 16px;box-shadow:0 1px 0 var(--line);width:100%;text-align:left}
 .ticket.warn{border-color:var(--gold);background:var(--gold-t)}
 .ticket .lb{display:block;font-size:.76rem;font-weight:700;color:var(--muted)}
+.ticket .hours{margin-left:1em;font-weight:500;white-space:nowrap}
 .ticket b{display:block;font-size:1.1rem}
 .ticket .go{border:1px solid var(--sumi);border-radius:999px;min-height:44px;padding:0 18px;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center}
 
@@ -68,7 +66,7 @@ main{padding-bottom:130px}
 .tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:10px}.tabs::-webkit-scrollbar{display:none}
 .tabs button{height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:.92rem;color:var(--muted);white-space:nowrap}
 .tabs button[aria-current="true"]{background:var(--sumi);border-color:var(--sumi);color:var(--on)}
-.sec{padding-top:30px;scroll-margin-top:130px}
+.sec{padding-top:24px;scroll-margin-top:130px}
 .sec h2{margin:0 0 14px;font-family:var(--mincho);font-weight:800;font-size:1.45rem;letter-spacing:.06em}
 /* 人気：横にすべる大きな写真 */
 .pop{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin-inline:calc(-1 * var(--gut));padding-inline:var(--gut) 0;scroll-padding-inline:var(--gut);scrollbar-width:none;overscroll-behavior-x:contain}.pop::-webkit-scrollbar{display:none}
@@ -88,6 +86,8 @@ main{padding-bottom:130px}
 .card .open:focus-visible{outline:none}.card .open:focus-visible::after{outline:3px solid var(--gold);outline-offset:-3px}
 .ph{position:relative;aspect-ratio:1;background:var(--gold-t);overflow:hidden}
 .ph svg{display:block;width:100%;height:100%}
+/* 商品の小さな札（0023。例「仮」。店の設定の文字） */
+.ph .badge{position:absolute;left:10px;top:10px;z-index:2;background:var(--warn);color:var(--on);border-radius:6px;padding:1px 6px;font-size:.74rem;font-weight:700;line-height:1.6;pointer-events:none}
 /* ＋ → − 数 ＋（0022）。ボタンは 44px */
 .qa{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;align-items:center;border-radius:999px;background:var(--sumi);color:var(--on);box-shadow:var(--shadow)}
 .qa button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:1.3rem;font-weight:700;color:var(--on)}
@@ -241,17 +241,18 @@ main{padding-bottom:130px}
 </head>
 <body>
 <header class="top"><div class="in">
-  <span class="brand"><img src="img/logo.png" alt=""><span>成城 つや</span></span>
   <span class="acts">
     <button type="button" class="minepill" id="minebtn">ご注文の一覧</button>
     <button type="button" class="cartpill" id="cart" aria-label="カートを開く"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h10l-1 9H4z"/><path d="M6 5V4a2 2 0 0 1 4 0v1"/></svg><span id="cc" class="num">0</span></button>
   </span>
 </div></header>
+<!-- 横長のロゴの帯（0023。高さ84px・ロゴは高さ50pxで左右・上下とも真ん中）。店名はこの絵だけ（文字の見出しは出さない。alt は空） -->
+<div class="band" id="band"><img src="img/logo-wide.png" alt="" width="140" height="50"></div>
 <main id="main"><p class="empty">読み込んでいます…</p></main>
 <div class="bar" id="bar" hidden><div class="in"><button type="button" class="cta" id="barbtn"></button></div></div>
 <div id="layer"></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="demo-backend.js?v=de065177e9"></script>
-<script type="module" src="reserve.js?v=de065177e9"></script>
+<script src="demo-backend.js?v=afe58acd01"></script>
+<script type="module" src="reserve.js?v=afe58acd01"></script>
 </body>
 </html>

@@ -2471,6 +2471,38 @@
         }
         return { cart, gone, optsGone };
       }
+      var POPULAR_MAX = 8;
+      var POPULAR_TITLE_MAX = 20;
+      function cleanPopular(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Array.isArray(raw.items)) return null;
+        const t = typeof raw.title === "string" ? raw.title.normalize("NFKC").trim() : "";
+        const title = t && [...t].length <= POPULAR_TITLE_MAX && !BAD_CHARS.test(t) ? t : "\u4EBA\u6C17";
+        const items = [];
+        for (const id of raw.items) {
+          if (typeof id === "string" && ID_RE.test(id) && !items.includes(id)) items.push(id);
+          if (items.length >= POPULAR_MAX) break;
+        }
+        return items.length ? { title, items } : null;
+      }
+      function popularOf(raw, menuItems) {
+        const p = cleanPopular(raw);
+        if (!p) return null;
+        const have = new Set((menuItems || []).map((i) => i.id));
+        const items = p.items.filter((id) => have.has(id));
+        return items.length ? { title: p.title, items } : null;
+      }
+      var SET_PARTS = ["onigiri", "miso", "tonjiru", "karaage"];
+      var PARTS_MAX = 6;
+      function cleanParts(raw) {
+        if (!Array.isArray(raw)) return [];
+        return raw.filter((x) => SET_PARTS.includes(x)).slice(0, PARTS_MAX);
+      }
+      var BADGE_MAX = 4;
+      function cleanBadge(raw) {
+        if (typeof raw !== "string") return "";
+        const t = raw.normalize("NFKC").trim();
+        return t && [...t].length <= BADGE_MAX && !BAD_CHARS.test(t) ? t : "";
+      }
       var PREFS_KEY = "tsuya-prefs";
       function cleanPrefTab(t) {
         if (typeof t !== "string") return "";
@@ -2594,6 +2626,15 @@
         cartToKeep,
         cartFromKept,
         cartAgainstMenu,
+        POPULAR_MAX,
+        POPULAR_TITLE_MAX,
+        cleanPopular,
+        popularOf,
+        SET_PARTS,
+        PARTS_MAX,
+        cleanParts,
+        BADGE_MAX,
+        cleanBadge,
         reserveConfig,
         toMin,
         hm,
@@ -3778,7 +3819,10 @@
         addDays,
         allocateStock,
         jstDay,
-        freshOnlyAt
+        freshOnlyAt,
+        popularOf,
+        cleanParts,
+        cleanBadge
       } = shared;
       var STORE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
       var RID_RE = /^[A-Za-z0-9_-]{22,40}$/;
@@ -3814,6 +3858,8 @@
           store: storeCfg,
           cutoff: normalizeCutoff(storeCfg.dayCutoff).cutoff,
           cfg: reserveConfig(configWithDefaults("reserve", reserve2.exists ? reserve2.data() : {})),
+          // 人気の横すべりに並べる物（0023）。形とメニューにあるかは reserveInfo の popularOf で確かめる
+          popular: reserve2.exists ? reserve2.data().popular : null,
           schedule: { ...configWithDefaults("schedule", schedRaw), override: schedRaw.override },
           menu: configWithDefaults("menu", menu.exists ? menu.data() : {}),
           pricing: configWithDefaults("pricing", pricing.exists ? pricing.data() : {}),
@@ -3845,7 +3891,22 @@
       function publicMenu(menu, items) {
         const cats = (menu.cats || []).map((c) => ({ id: c.id, name: c.name, color: c.color || "" }));
         const opts = (menu.opts || []).map((o) => ({ id: o.id, name: o.name, price: o.price }));
-        const list = items.filter((it) => it.active !== false && it.kind !== "open" && it.app !== false && Number.isInteger(it.price)).map((it) => ({ id: it.id, name: it.name, price: it.price, cat: it.cat || "", desc: typeof it.desc === "string" ? it.desc : "", opts: Array.isArray(it.opts) ? it.opts : [], kind: it.kind || "both", order: it.order || 0, photo: typeof it.photo === "string" ? it.photo : "" })).sort((a, b) => cats.findIndex((c) => c.id === a.cat) - cats.findIndex((c) => c.id === b.cat) || a.order - b.order);
+        const list = items.filter((it) => it.active !== false && it.kind !== "open" && it.app !== false && Number.isInteger(it.price)).map((it) => {
+          const parts = cleanParts(it.parts), badge = cleanBadge(it.badge);
+          return {
+            id: it.id,
+            name: it.name,
+            price: it.price,
+            cat: it.cat || "",
+            desc: typeof it.desc === "string" ? it.desc : "",
+            opts: Array.isArray(it.opts) ? it.opts : [],
+            kind: it.kind || "both",
+            order: it.order || 0,
+            photo: typeof it.photo === "string" ? it.photo : "",
+            ...parts.length ? { parts } : {},
+            ...badge ? { badge } : {}
+          };
+        }).sort((a, b) => cats.findIndex((c) => c.id === a.cat) - cats.findIndex((c) => c.id === b.cat) || a.order - b.order);
         return { cats, opts, items: list };
       }
       async function reserveInfo({ db: db2, storeId, now: now2 = /* @__PURE__ */ new Date(), input = {} }) {
@@ -3866,6 +3927,7 @@
         const waitMin = waitMinutes(S2.cfg, queue, need);
         const pk = S2.cfg.asap ? checkPickup({ type: "asap" }, { cfg: S2.cfg, store: S2.store, now: now2, cutoff: S2.cutoff, waitMin }) : { ok: false };
         const asapOpen = !!pk.ok && slotCap(S2.cfg, S2.schedule, pk.day, pk.min) > 0;
+        const menu = publicMenu(S2.menu, items);
         return {
           ok: true,
           storeName: S2.store.name || "",
@@ -3879,10 +3941,12 @@
           itemsMax: ITEMS_MAX,
           tabs: S2.cfg.tabs,
           // 受け取り時間の時間帯のタブ（0020）
-          menu: publicMenu(S2.menu, items),
+          menu,
           days,
           today,
           now: now2.toISOString(),
+          // 人気の横すべり（0023）：店の設定のうち、今売っている商品（menu にある物）だけ。無ければ null（画面は最初の分類の4つ）
+          popular: popularOf(S2.popular, menu.items),
           pay: { appId: S2.appId, locationId: S2.locationId, env: S2.payEnv, ready: !!(S2.appId && S2.locationId), applePayMerchantId: S2.applePayMerchantId, googlePay: S2.googlePay }
         };
       }
@@ -4433,7 +4497,7 @@
   // demo-plan:plan.json
   var require_plan = __commonJS({
     "demo-plan:plan.json"(exports, module) {
-      module.exports = [{ path: "templates/default", data: { config: { menu: { cats: [], opts: [], draft: false }, pricing: { rule: "same", round: "1", openPrice: { on: false } }, schedule: { auto: true, windows: [] }, store: { name: "", company: "", address: "", tel: "", receiptMsg: "", open: "10:00", close: "19:00", floatR1: 3e4, floatR2: 3e4, thYellow: 2, thRed: 4, dayCutoff: "04:00" }, devices: { ipads: [], printers: [], terminals: [] }, reserve: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] }, delivery: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } }, ui: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } }, staff: { names: [] }, print: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, locked: { tax: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" }, invoice: { number: "" }, payment: { provider: "square", methods: ["cash", "card", "ic", "qr"] }, openPrice: { on: false, min: 1, max: 99999 }, close: { alertYen: 1e3 }, export: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, note: "\u8A66\u4F5C\uFF08prototype/src\uFF09\u306E\u521D\u671F\u5024\u304B\u3089\u4F5C\u3063\u305F\u5168\u5E97\u5171\u901A\u306E\u578B", source: "prototype" } }, { path: "tenants/demo", data: { status: "active", name: "\u898B\u672C\u306E\u5E97\uFF08\u67B6\u7A7A\uFF09", features: { reserve: true, delivery: true, stock: true, eatIn: true } } }, { path: "stores/demo/config/devices", data: { ipads: [{ id: "p1", name: "iPad 1", role: "\u30EC\u30B81" }, { id: "p2", name: "iPad 2", role: "\u30EC\u30B82" }, { id: "p3", name: "iPad 3", role: "\u30AD\u30C3\u30C1\u30F3" }, { id: "p4", name: "iPad 4\uFF08\u4E88\u5099\uFF09", role: "\u53D7\u3051\u6E21\u3057\u8868\u793A" }], printers: [{ id: "k", place: "\u30AD\u30C3\u30C1\u30F3", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r1", place: "\u30EC\u30B81", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r2", place: "\u30EC\u30B82", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }], terminals: [{ id: "t1", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 1", reg: "r1" }, { id: "t2", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 2", reg: "r2" }] } }, { path: "stores/demo/config/menu", data: { cats: [{ id: "onigiri", name: "\u304A\u306B\u304E\u308A", color: "oni" }, { id: "side", name: "\u6C41\u7269\u30FB\u304A\u304B\u305A", color: "side" }, { id: "drink", name: "\u30C9\u30EA\u30F3\u30AF", color: "drink" }], opts: [], draft: true } }, { path: "stores/demo/config/pricing", data: { rule: "same", round: "1" } }, { path: "stores/demo/config/schedule", data: { auto: false, windows: [] } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", company: "\u30C8\u30E9\u30B9\u30C8\u30A2\u30FC\u30AF\u5408\u540C\u4F1A\u793E", dayCutoff: "04:00" } }, { path: "stores/demo/items/hoji", data: { cat: "drink", name: "\u307B\u3046\u3058\u8336", ab: "\u307B", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 20 } }, { path: "stores/demo/items/ikura", data: { cat: "onigiri", name: "\u3044\u304F\u3089", ab: "\u3044", price: 480, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 80 } }, { path: "stores/demo/items/kara3", data: { cat: "side", name: "\u5510\u63DA\u3052 3\u500B", ab: "\u63DA", price: 380, kind: "both", opts: [], active: true, prep: 4, alert: 1, order: 40 } }, { path: "stores/demo/items/karaage", data: { cat: "onigiri", name: "\u5510\u63DA\u3052", ab: "\u5510", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 60 } }, { path: "stores/demo/items/konbu", data: { cat: "onigiri", name: "\u6606\u5E03", ab: "\u6606", price: 250, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 30 } }, { path: "stores/demo/items/mentai", data: { cat: "onigiri", name: "\u660E\u592A\u5B50", ab: "\u660E", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 50 } }, { path: "stores/demo/items/miso", data: { cat: "side", name: "\u5473\u564C\u6C41", ab: "\u5473", price: 200, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 20 } }, { path: "stores/demo/items/sake", data: { cat: "onigiri", name: "\u9BAD", ab: "\u9BAD", price: 280, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 10 } }, { path: "stores/demo/items/shio", data: { cat: "onigiri", name: "\u5869\u3080\u3059\u3073", ab: "\u5869", price: 200, kind: "both", opts: [], active: true, prep: 12, alert: 3, order: 70 } }, { path: "stores/demo/items/tamago", data: { cat: "side", name: "\u5375\u713C\u304D", ab: "\u5375", price: 200, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 30 } }, { path: "stores/demo/items/tea", data: { cat: "drink", name: "\u7DD1\u8336", ab: "\u7DD1", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 10 } }, { path: "stores/demo/items/tonjiru", data: { cat: "side", name: "\u8C5A\u6C41", ab: "\u8C5A", price: 350, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 10 } }, { path: "stores/demo/items/tuna", data: { cat: "onigiri", name: "\u30C4\u30CA\u30DE\u30E8", ab: "\u30C4", price: 280, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 40 } }, { path: "stores/demo/items/ume", data: { cat: "onigiri", name: "\u6885", ab: "\u6885", price: 250, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 20 } }, { path: "stores/demo/config/reserve", data: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] } }, { path: "stores/demo/config/delivery", data: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } } }, { path: "stores/demo/config/ui", data: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } } }, { path: "stores/demo/config/staff", data: { names: ["\u898B\u672C \u306F\u306A\u3053", "\u898B\u672C \u305F\u308D\u3046"] } }, { path: "stores/demo/config/print", data: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, { path: "stores/demo/locked/tax", data: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" } }, { path: "stores/demo/locked/invoice", data: { number: "" } }, { path: "stores/demo/locked/payment", data: { provider: "square", methods: ["cash", "card", "ic", "qr"] } }, { path: "stores/demo/locked/openPrice", data: { on: false, min: 1, max: 99999 } }, { path: "stores/demo/locked/close", data: { alertYen: 1e3 } }, { path: "stores/demo/locked/export", data: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, { path: "tenants/demo", data: { status: "active" } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", open: "07:00", close: "19:00" }, merge: true }, { path: "stores/demo/config/reserve", data: { on: true, slot: 5, cap: 20, cutoff: 30, days: 3, lead: 15 } }, { path: "stores/demo/locked/payment", data: { squareLocationId: "DEMO", squareAppId: "sandbox-sq0idb-demo" } }];
+      module.exports = [{ path: "templates/default", data: { config: { menu: { cats: [], opts: [], draft: false }, pricing: { rule: "same", round: "1", openPrice: { on: false } }, schedule: { auto: true, windows: [] }, store: { name: "", company: "", address: "", tel: "", receiptMsg: "", open: "10:00", close: "19:00", floatR1: 3e4, floatR2: 3e4, thYellow: 2, thRed: 4, dayCutoff: "04:00" }, devices: { ipads: [], printers: [], terminals: [] }, reserve: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] }, delivery: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } }, ui: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } }, staff: { names: [] }, print: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, locked: { tax: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" }, invoice: { number: "" }, payment: { provider: "square", methods: ["cash", "card", "ic", "qr"] }, openPrice: { on: false, min: 1, max: 99999 }, close: { alertYen: 1e3 }, export: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, note: "\u8A66\u4F5C\uFF08prototype/src\uFF09\u306E\u521D\u671F\u5024\u304B\u3089\u4F5C\u3063\u305F\u5168\u5E97\u5171\u901A\u306E\u578B", source: "prototype" } }, { path: "tenants/demo", data: { status: "active", name: "\u898B\u672C\u306E\u5E97\uFF08\u67B6\u7A7A\uFF09", features: { reserve: true, delivery: true, stock: true, eatIn: true } } }, { path: "stores/demo/config/devices", data: { ipads: [{ id: "p1", name: "iPad 1", role: "\u30EC\u30B81" }, { id: "p2", name: "iPad 2", role: "\u30EC\u30B82" }, { id: "p3", name: "iPad 3", role: "\u30AD\u30C3\u30C1\u30F3" }, { id: "p4", name: "iPad 4\uFF08\u4E88\u5099\uFF09", role: "\u53D7\u3051\u6E21\u3057\u8868\u793A" }], printers: [{ id: "k", place: "\u30AD\u30C3\u30C1\u30F3", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r1", place: "\u30EC\u30B81", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r2", place: "\u30EC\u30B82", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }], terminals: [{ id: "t1", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 1", reg: "r1" }, { id: "t2", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 2", reg: "r2" }] } }, { path: "stores/demo/config/menu", data: { cats: [{ id: "onigiri", name: "\u304A\u306B\u304E\u308A", color: "oni" }, { id: "side", name: "\u6C41\u7269\u30FB\u304A\u304B\u305A", color: "side" }, { id: "drink", name: "\u30C9\u30EA\u30F3\u30AF", color: "drink" }], opts: [], draft: true } }, { path: "stores/demo/config/pricing", data: { rule: "same", round: "1" } }, { path: "stores/demo/config/schedule", data: { auto: false, windows: [] } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", company: "\u30C8\u30E9\u30B9\u30C8\u30A2\u30FC\u30AF\u5408\u540C\u4F1A\u793E", dayCutoff: "04:00" } }, { path: "stores/demo/items/hoji", data: { cat: "drink", name: "\u307B\u3046\u3058\u8336", ab: "\u307B", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 20 } }, { path: "stores/demo/items/ikura", data: { cat: "onigiri", name: "\u3044\u304F\u3089", ab: "\u3044", price: 480, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 80 } }, { path: "stores/demo/items/kara3", data: { cat: "side", name: "\u5510\u63DA\u3052 3\u500B", ab: "\u63DA", price: 380, kind: "both", opts: [], active: true, prep: 4, alert: 1, order: 40 } }, { path: "stores/demo/items/karaage", data: { cat: "onigiri", name: "\u5510\u63DA\u3052", ab: "\u5510", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 60 } }, { path: "stores/demo/items/konbu", data: { cat: "onigiri", name: "\u6606\u5E03", ab: "\u6606", price: 250, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 30 } }, { path: "stores/demo/items/mentai", data: { cat: "onigiri", name: "\u660E\u592A\u5B50", ab: "\u660E", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 50 } }, { path: "stores/demo/items/miso", data: { cat: "side", name: "\u5473\u564C\u6C41", ab: "\u5473", price: 200, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 20 } }, { path: "stores/demo/items/sake", data: { cat: "onigiri", name: "\u9BAD", ab: "\u9BAD", price: 280, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 10 } }, { path: "stores/demo/items/shio", data: { cat: "onigiri", name: "\u5869\u3080\u3059\u3073", ab: "\u5869", price: 200, kind: "both", opts: [], active: true, prep: 12, alert: 3, order: 70 } }, { path: "stores/demo/items/tamago", data: { cat: "side", name: "\u5375\u713C\u304D", ab: "\u5375", price: 200, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 30 } }, { path: "stores/demo/items/tea", data: { cat: "drink", name: "\u7DD1\u8336", ab: "\u7DD1", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 10 } }, { path: "stores/demo/items/tonjiru", data: { cat: "side", name: "\u8C5A\u6C41", ab: "\u8C5A", price: 350, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 10 } }, { path: "stores/demo/items/tuna", data: { cat: "onigiri", name: "\u30C4\u30CA\u30DE\u30E8", ab: "\u30C4", price: 280, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 40 } }, { path: "stores/demo/items/ume", data: { cat: "onigiri", name: "\u6885", ab: "\u6885", price: 250, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 20 } }, { path: "stores/demo/config/reserve", data: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] } }, { path: "stores/demo/config/delivery", data: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } } }, { path: "stores/demo/config/ui", data: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } } }, { path: "stores/demo/config/staff", data: { names: ["\u898B\u672C \u306F\u306A\u3053", "\u898B\u672C \u305F\u308D\u3046"] } }, { path: "stores/demo/config/print", data: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, { path: "stores/demo/locked/tax", data: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" } }, { path: "stores/demo/locked/invoice", data: { number: "" } }, { path: "stores/demo/locked/payment", data: { provider: "square", methods: ["cash", "card", "ic", "qr"] } }, { path: "stores/demo/locked/openPrice", data: { on: false, min: 1, max: 99999 } }, { path: "stores/demo/locked/close", data: { alertYen: 1e3 } }, { path: "stores/demo/locked/export", data: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, { path: "tenants/demo", data: { status: "active" } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", open: "07:00", close: "19:00" }, merge: true }, { path: "stores/demo/config/reserve", data: { on: true, slot: 5, cap: 20, cutoff: 30, days: 3, lead: 15, popular: { title: "\u4EBA\u6C17\u306E\u304A\u306B\u304E\u308A\u30BB\u30C3\u30C8", items: ["set-a", "set-b", "set-c"] } } }, { path: "stores/demo/items/set-a", data: { cat: "set", name: "\u30BB\u30C3\u30C8A", ab: "A", price: 650, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 10, desc: "\u304A\u306B\u304E\u308A2\u500B\uFF0B\u5473\u564C\u6C41", parts: ["onigiri", "onigiri", "miso"], badge: "\u4EEE" } }, { path: "stores/demo/items/set-b", data: { cat: "set", name: "\u30BB\u30C3\u30C8B", ab: "B", price: 780, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 20, desc: "\u304A\u306B\u304E\u308A2\u500B\uFF0B\u8C5A\u6C41", parts: ["onigiri", "onigiri", "tonjiru"], badge: "\u4EEE" } }, { path: "stores/demo/items/set-c", data: { cat: "set", name: "\u30BB\u30C3\u30C8C", ab: "C", price: 980, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 30, desc: "\u304A\u306B\u304E\u308A3\u500B\uFF0B\u5510\u63DA\u3052", parts: ["onigiri", "onigiri", "onigiri", "karaage"], badge: "\u4EEE" } }, { path: "stores/demo/locked/payment", data: { squareLocationId: "DEMO", squareAppId: "sandbox-sq0idb-demo" } }];
     }
   });
 
