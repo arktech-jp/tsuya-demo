@@ -2497,6 +2497,28 @@
         if (!Array.isArray(raw)) return [];
         return raw.filter((x) => SET_PARTS.includes(x)).slice(0, PARTS_MAX);
       }
+      function slotWeight(item) {
+        const parts = cleanParts(item && item.parts);
+        if (!parts.length) return 1;
+        return parts.filter((p) => p === "onigiri").length || 1;
+      }
+      function slotNeed(lines, items) {
+        const get = (id) => items instanceof Map ? items.get(id) : items && Object.prototype.hasOwnProperty.call(items, id) ? items[id] : null;
+        let n = 0;
+        for (const l of lines || []) {
+          if (!l || typeof l.id !== "string") continue;
+          const it = get(l.id);
+          if (!it || typeof it !== "object") continue;
+          const kind = it.kind || l.kind;
+          if (kind === "shelf" || kind === "open") continue;
+          const q = Number.isInteger(l.q) && l.q > 0 ? l.q : 0;
+          n += q * slotWeight(it);
+        }
+        return n;
+      }
+      function heldCount(r) {
+        return r && Number.isInteger(r.items) && r.items >= 0 ? r.items : 0;
+      }
       var BADGE_MAX = 4;
       function cleanBadge(raw) {
         if (typeof raw !== "string") return "";
@@ -2635,6 +2657,9 @@
         cleanParts,
         BADGE_MAX,
         cleanBadge,
+        slotWeight,
+        slotNeed,
+        heldCount,
         reserveConfig,
         toMin,
         hm,
@@ -3800,7 +3825,8 @@
         normalizeCutoff,
         businessDay,
         rateStep,
-        kitchenCount,
+        slotNeed,
+        heldCount,
         waitMinutes,
         pausedAt,
         checkPickup,
@@ -3916,7 +3942,8 @@
         const today = businessDay(now2, S2.cutoff);
         const itemsSnap = await S2.base.collection(STORE.items).get();
         const items = itemsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        const need = Number.isInteger(input.need) && input.need >= 0 && input.need <= ITEMS_MAX ? input.need : 0;
+        const inp = input && typeof input === "object" ? input : {};
+        const need = inp.lines != null && !linesProblem(inp.lines) ? slotNeed(cleanLines(inp.lines), new Map(items.filter((it) => it.app !== false).map((it) => [it.id, it]))) : 0;
         const days = [];
         for (let i = 0; i < S2.cfg.days; i++) {
           const day = addDays(today, i);
@@ -3971,7 +3998,7 @@
         });
         const priced = priceOrder({ lines, mode: "takeout", items, menu: S2.menu, pricing: S2.pricing, rates: { takeout: S2.rate }, openPrice: null });
         if (!priced.ok) return fail(priced.code, priced.message);
-        const need = kitchenCount(priced.lines);
+        const need = slotNeed(priced.lines, items);
         if (need > ITEMS_MAX) return fail("too-many");
         const today = businessDay(now2, S2.cutoff);
         let waitMin = null;
@@ -4041,7 +4068,7 @@
         }, { maxAttempts: 30 });
       }
       function releaseSlot(tx, { base, r, inc, now: now2 }) {
-        tx.set(base.collection(STORE.slots).doc(r.pickupDay), { items: { [r.slotKey]: inc(-r.items) }, orders5: { [r.bucket5]: inc(-1) }, updatedAt: now2 }, { merge: true });
+        tx.set(base.collection(STORE.slots).doc(r.pickupDay), { items: { [r.slotKey]: inc(-heldCount(r)) }, orders5: { [r.bucket5]: inc(-1) }, updatedAt: now2 }, { merge: true });
       }
       function dropHold(tx, { base, r, rid, FieldValue: FieldValue2 }) {
         tx.set(base.collection(STORE.meta).doc(`rate-reserve-${r.uid}`), { holds: { [rid]: FieldValue2.delete() } }, { merge: true });
@@ -4191,7 +4218,7 @@
           const counterRef = base.collection(STORE.counters).doc(day);
           const [counter, storeSnap] = await tx.getAll(counterRef, base.collection(STORE.config).doc("store"));
           const releaseNow = toDate(r.showAt).getTime() <= now2.getTime();
-          if (r.status === RS.EXPIRED || r.status === RS.FAILED) tx.set(base.collection(STORE.slots).doc(r.pickupDay), { items: { [r.slotKey]: inc(r.items) }, orders5: { [r.bucket5]: inc(1) }, updatedAt: now2 }, { merge: true });
+          if (r.status === RS.EXPIRED || r.status === RS.FAILED) tx.set(base.collection(STORE.slots).doc(r.pickupDay), { items: { [r.slotKey]: inc(heldCount(r)) }, orders5: { [r.bucket5]: inc(1) }, updatedAt: now2 }, { merge: true });
           const no = (counter.exists && counter.data().app || 0) + 1;
           const noText = appNoText(no);
           tx.set(counterRef, { app: no, businessDay: day, updatedAt: now2 }, { merge: true });
@@ -4551,9 +4578,9 @@
     uid,
     emulator: true,
     native: false,
-    info: async (need) => {
+    info: async (lines) => {
       await ready;
-      return ok(await reserve.reserveInfo({ db, storeId: S, input: { need }, now: now() }));
+      return ok(await reserve.reserveInfo({ db, storeId: S, input: { lines }, now: now() }));
     },
     create: async (d) => {
       await ready;
