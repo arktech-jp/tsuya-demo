@@ -78,12 +78,23 @@ main{padding-bottom:130px}
 /* 一覧：写真が上、大きく */
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
-.card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;text-align:left;box-shadow:0 1px 2px rgba(60,45,20,.05);transition:transform .15s}
-.card:active{transform:scale(.98)}
+/* 商品カード（0022）：名前の所（.open）が小窓を開くボタン。その ::after をカード全体に広げ、写真を押しても開く。
+   写真の右下の＋／−（.qa）はその上に重ねる（ボタンの中にボタンを入れない） */
+.card{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;text-align:left;box-shadow:0 1px 2px rgba(60,45,20,.05);transition:transform .15s}
+.card:has(.open:active){transform:scale(.98)}
+.card .open{text-align:left;width:100%;flex:1 1 auto;justify-content:flex-start}
+.card .open::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit}
+.card .open:focus-visible{outline:none}.card .open:focus-visible::after{outline:3px solid var(--gold);outline-offset:-3px}
 .ph{position:relative;aspect-ratio:1;background:var(--gold-t);overflow:hidden}
 .ph svg{display:block;width:100%;height:100%}
-.ph .plus{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;background:var(--sumi);color:var(--on);display:grid;place-items:center;font-size:1.3rem;box-shadow:var(--shadow)}
-.ph .cnt{position:absolute;left:10px;top:10px;background:var(--gold);color:#fff;border-radius:999px;font:700 .8rem var(--num);padding:3px 10px}
+/* ＋ → − 数 ＋（0022）。ボタンは 44px */
+.qa{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;align-items:center;border-radius:999px;background:var(--sumi);color:var(--on);box-shadow:var(--shadow)}
+.qa button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:1.3rem;font-weight:700;color:var(--on)}
+.qa button:disabled{color:#8d8678;cursor:default}
+.qa .q-n{min-width:24px;text-align:center;font:700 1.05rem var(--num);font-variant-numeric:tabular-nums}
+.qa.off{background:#ece6da;color:#8d8678;box-shadow:none;padding-left:12px}
+.qa .so{font-size:.8rem;font-weight:700}
+.card.off .ph svg{opacity:.55}
 .card .ct{padding:12px 14px 14px;display:flex;flex-direction:column;gap:2px}
 .card .nm{font-weight:700;font-size:1.02rem;line-height:1.35}
 .card .pr{font-family:var(--num);font-weight:700;font-size:1.05rem}
