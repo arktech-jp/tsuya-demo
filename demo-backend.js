@@ -2121,14 +2121,14 @@
         paying: "\u304A\u652F\u6255\u3044\u4E2D",
         review: "\u304A\u5E97\u3067\u78BA\u8A8D\u4E2D",
         failed: "\u304A\u652F\u6255\u3044\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
-        expired: "\u6642\u9593\u5207\u308C",
-        confirmed: "\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F",
+        expired: "\u304A\u652F\u6255\u3044\u671F\u9650\u5207\u308C",
+        confirmed: "\u53D7\u4ED8\u6E08\u307F",
         handed: "\u304A\u6E21\u3057\u6E08\u307F",
         refundPending: "\u53D6\u308A\u6D88\u3057\uFF08\u8FD4\u91D1\u306E\u624B\u7D9A\u304D\u4E2D\uFF09",
         refunded: "\u53D6\u308A\u6D88\u3057\uFF08\u8FD4\u91D1\u6E08\u307F\uFF09",
         noshow: "\u304A\u53D7\u3051\u53D6\u308A\u304C\u3042\u308A\u307E\u305B\u3093\u3067\u3057\u305F"
       };
-      var KITCHEN_WORDS = { scheduled: "\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F", accepted: "\u6E96\u5099\u4E2D", kitchen: "\u63E1\u3063\u3066\u3044\u307E\u3059", ready: "\u3067\u304D\u3042\u304C\u308A\u307E\u3057\u305F", handed: "\u304A\u6E21\u3057\u6E08\u307F", canceled: "\u53D6\u308A\u6D88\u3057", noshow: "\u304A\u53D7\u3051\u53D6\u308A\u306A\u3057" };
+      var KITCHEN_WORDS = { scheduled: "\u53D7\u4ED8\u6E08\u307F", accepted: "\u6E96\u5099\u4E2D", kitchen: "\u63E1\u3063\u3066\u3044\u307E\u3059", ready: "\u3067\u304D\u3042\u304C\u308A", handed: "\u304A\u6E21\u3057\u6E08\u307F", canceled: "\u53D6\u308A\u6D88\u3057", noshow: "\u304A\u53D7\u3051\u53D6\u308A\u306A\u3057" };
       var PICKUP_TYPES = ["asap", "slot"];
       var SLOT_LENGTHS = [5, 10, 15, 30];
       var CUTOFF_CHOICES = [15, 30, 45, 60, 90, 120];
@@ -2398,15 +2398,20 @@
           const at = jstDate(day, min);
           const open = at.getTime() - now2.getTime() >= cfg.cutoff * 6e4;
           const room = slotRoom({ cfg, schedule, day, min, slotsDoc, need: Math.max(need, 1) });
-          return { time: hm(min), min, open, left: room.left, cap: room.cap, ok: open && room.ok, why: !open ? "closed" : room.ok ? "ok" : room.code };
+          return { time: hm(min), min, open, left: room.left, cap: room.cap, ok: open && room.ok, why: !open ? "closed" : room.ok ? "ok" : room.code, big: need > room.cap };
         });
       }
       var BAD_CHARS = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤⁦-⁩﻿<>]/;
-      function cleanName(s) {
-        if (typeof s !== "string") return null;
+      var NAME_CHARS = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}A-Za-z0-9 ー・]+$/u;
+      function nameProblem(s) {
+        if (typeof s !== "string") return "bad-name";
         const t = s.normalize("NFKC").trim();
-        if (!t || [...t].length > NAME_MAX || BAD_CHARS.test(t)) return null;
-        return t;
+        if (!t || [...t].length > NAME_MAX) return "bad-name";
+        if (BAD_CHARS.test(t) || !NAME_CHARS.test(t)) return "bad-name-chars";
+        return null;
+      }
+      function cleanName(s) {
+        return nameProblem(s) ? null : s.normalize("NFKC").trim();
       }
       function linesProblem(lines) {
         if (!Array.isArray(lines) || lines.length < 1) return "\u30AB\u30FC\u30C8\u304C\u7A7A\u3067\u3059";
@@ -2586,7 +2591,7 @@
         "reserve-off": "\u305F\u3060\u3044\u307E\u30A2\u30D7\u30EA\u306E\u3054\u6CE8\u6587\u306F\u53D7\u3051\u4ED8\u3051\u3066\u3044\u307E\u305B\u3093",
         "paused": "\u305F\u3060\u3044\u307E\u6DF7\u307F\u5408\u3063\u3066\u3044\u308B\u305F\u3081\u3001\u53D7\u4ED8\u3092\u6B62\u3081\u3066\u3044\u307E\u3059\u3002\u5C11\u3057\u5F85\u3063\u3066\u304B\u3089\u304A\u8A66\u3057\u304F\u3060\u3055\u3044",
         "asap-off": "\u300C\u4ECA\u3059\u3050\u300D\u306F\u53D7\u3051\u4ED8\u3051\u3066\u3044\u307E\u305B\u3093\u3002\u6642\u9593\u3092\u6C7A\u3081\u3066\u3054\u4E88\u7D04\u304F\u3060\u3055\u3044",
-        "closed-now": "\u3044\u307E\u306F\u55B6\u696D\u6642\u9593\u306E\u5916\u3067\u3059\u3002\u6642\u9593\u3092\u6C7A\u3081\u3066\u3054\u4E88\u7D04\u304F\u3060\u3055\u3044",
+        "closed-now": "\u55B6\u696D\u6642\u9593\u5916\u3067\u3059\u3002\u53D7\u3051\u53D6\u308A\u6642\u9593\u3092\u9078\u3093\u3067\u3054\u4E88\u7D04\u304F\u3060\u3055\u3044",
         "bad-pickup": "\u53D7\u3051\u53D6\u308A\u306E\u6642\u9593\u3092\u9078\u3073\u76F4\u3057\u3066\u304F\u3060\u3055\u3044",
         "out-of-days": "\u305D\u306E\u65E5\u306F\u307E\u3060\u4E88\u7D04\u3067\u304D\u307E\u305B\u3093",
         "past-cutoff": "\u7DE0\u3081\u5207\u308A\u3092\u904E\u304E\u3066\u3044\u307E\u3059\u3002\u307B\u304B\u306E\u6642\u9593\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044",
@@ -2594,14 +2599,15 @@
         "busy-5min": "\u305D\u306E\u6642\u9593\u306F\u3054\u6CE8\u6587\u304C\u96C6\u4E2D\u3057\u3066\u3044\u307E\u3059\u3002\u524D\u5F8C\u306E\u6642\u9593\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044",
         "too-many": `\u304A\u306B\u304E\u308A${ITEMS_MAX}\u500B\u3092\u3053\u3048\u308B\u3054\u6CE8\u6587\u306F\u3001\u304A\u5E97\u306B\u304A\u96FB\u8A71\u3067\u3054\u76F8\u8AC7\u304F\u3060\u3055\u3044`,
         "bad-name": `\u304A\u540D\u524D\u30921\u301C${NAME_MAX}\u6587\u5B57\u3067\u5165\u308C\u3066\u304F\u3060\u3055\u3044\uFF08\u8A18\u53F7\u306E < > \u306F\u4F7F\u3048\u307E\u305B\u3093\uFF09`,
+        "bad-name-chars": "\u304A\u540D\u524D\u306B\u4F7F\u3048\u306A\u3044\u6587\u5B57\u304C\u3042\u308A\u307E\u3059\u3002\u304B\u306A\u30FB\u6F22\u5B57\u30FB\u82F1\u6570\u5B57\u3067\u5165\u308C\u3066\u304F\u3060\u3055\u3044",
         "bad-lines": "\u3054\u6CE8\u6587\u306E\u4E2D\u8EAB\u3092\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044",
-        "rate-limited": "\u3054\u6CE8\u6587\u304C\u7D9A\u3044\u305F\u305F\u3081\u3001\u5C11\u3057\u6B62\u3081\u3066\u3044\u307E\u3059\u3002\u3057\u3070\u3089\u304F\u5F85\u3063\u3066\u304B\u3089\u304A\u8A66\u3057\u304F\u3060\u3055\u3044",
+        "rate-limited": "\u3054\u6CE8\u6587\u304C\u7D9A\u3044\u305F\u305F\u3081\u3001\u4E00\u6642\u7684\u306B\u53D7\u3051\u4ED8\u3051\u3066\u3044\u307E\u305B\u3093\u3002\u3057\u3070\u3089\u304F\u3057\u3066\u304B\u3089\u304A\u8A66\u3057\u304F\u3060\u3055\u3044",
         "too-many-holds": "\u304A\u652F\u6255\u3044\u304C\u6E08\u3093\u3067\u3044\u306A\u3044\u3054\u6CE8\u6587\u304C\u3042\u308A\u307E\u3059\u3002\u5148\u306B\u304A\u652F\u6255\u3044\u3092\u6E08\u307E\u305B\u308B\u304B\u3001\u5C11\u3057\u5F85\u3063\u3066\u304F\u3060\u3055\u3044",
-        "hold-expired": "\u304A\u652F\u6255\u3044\u306E\u6642\u9593\u304C\u904E\u304E\u307E\u3057\u305F\u3002\u3082\u3046\u4E00\u5EA6\u3054\u6CE8\u6587\u304F\u3060\u3055\u3044",
-        "pay-declined": "\u30AB\u30FC\u30C9\u306E\u304A\u652F\u6255\u3044\u304C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u307B\u304B\u306E\u30AB\u30FC\u30C9\u3067\u304A\u8A66\u3057\u304F\u3060\u3055\u3044",
-        "pay-unknown": "\u304A\u652F\u6255\u3044\u306E\u7D50\u679C\u3092\u78BA\u304B\u3081\u3066\u3044\u307E\u3059\u3002\u304A\u5E97\u3067\u78BA\u8A8D\u3057\u307E\u3059\u306E\u3067\u3001\u3053\u306E\u307E\u307E\u304A\u5F85\u3061\u304F\u3060\u3055\u3044",
+        "hold-expired": "\u304A\u652F\u6255\u3044\u306E\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F\u3002\u53D7\u3051\u53D6\u308A\u6642\u9593\u3092\u9078\u3073\u76F4\u3057\u3066\u304F\u3060\u3055\u3044",
+        "pay-declined": "\u304A\u652F\u6255\u3044\u304C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u307B\u304B\u306E\u304A\u652F\u6255\u3044\u65B9\u6CD5\u3067\u304A\u8A66\u3057\u304F\u3060\u3055\u3044",
+        "pay-unknown": "\u304A\u652F\u6255\u3044\u3092\u78BA\u8A8D\u3057\u3066\u3044\u307E\u3059\u3002\u3053\u306E\u307E\u307E\u304A\u5F85\u3061\u304F\u3060\u3055\u3044",
         "pay-error": "\u304A\u652F\u6255\u3044\u306E\u6E96\u5099\u304C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u5C11\u3057\u5F85\u3063\u3066\u304B\u3089\u304A\u8A66\u3057\u304F\u3060\u3055\u3044",
-        "source-used": "\u304A\u652F\u6255\u3044\u306E\u60C5\u5831\u304C\u3082\u3046\u4F7F\u308F\u308C\u3066\u3044\u307E\u3059\u3002\u3082\u3046\u4E00\u5EA6\u300C\u652F\u6255\u3046\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044",
+        "source-used": "\u3082\u3046\u4E00\u5EA6\u300C\u652F\u6255\u3046\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044",
         "cancel-closed": "\u7DE0\u3081\u5207\u308A\u3092\u904E\u304E\u305F\u305F\u3081\u3001\u30A2\u30D7\u30EA\u3067\u306F\u53D6\u308A\u6D88\u305B\u307E\u305B\u3093\u3002\u304A\u5E97\u306B\u304A\u96FB\u8A71\u304F\u3060\u3055\u3044"
       };
       module.exports = {
@@ -2677,6 +2683,7 @@
         checkPickup,
         slotRoom,
         slotList,
+        nameProblem,
         cleanName,
         linesProblem,
         cleanLines,
@@ -3833,6 +3840,7 @@
         slotRoom,
         slotList,
         slotCap,
+        nameProblem,
         cleanName,
         linesProblem,
         cleanLines,
@@ -3982,8 +3990,9 @@
         const inc = (n) => FieldValue2.increment(n);
         const d = input && typeof input === "object" ? input : {};
         if (typeof storeId !== "string" || !STORE_ID_RE.test(storeId)) return fail("bad-request", "\u5E97\u304C\u5206\u304B\u308A\u307E\u305B\u3093");
+        const np = nameProblem(d.name);
+        if (np) return fail(np);
         const name = cleanName(d.name);
-        if (!name) return fail("bad-name");
         const lp = linesProblem(d.lines);
         if (lp) return fail("bad-lines", lp);
         const lines = cleanLines(d.lines);
