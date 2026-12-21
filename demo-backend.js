@@ -3827,7 +3827,7 @@
       var { STORE, KEEP_DAYS, readyText } = shared;
       var KINDS = {
         accepted: (r) => ({ title: "\u3054\u6CE8\u6587\u3092\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F", body: `\u756A\u53F7 ${r.noText}\u3002${r.type === "asap" ? "\u3067\u304D\u3042\u304C\u3063\u305F\u3089\u304A\u77E5\u3089\u305B\u3057\u307E\u3059" : `\u53D7\u3051\u53D6\u308A\u306F ${r.pickupText} \u3067\u3059`}` }),
-        // 12/21 皓亮の決定（受け取り）：スタッフに画面を見せて受け取る（0026）
+        // 12/21 の決定（受け取り）：スタッフに画面を見せて受け取る（0026）
         ready: (r) => ({ title: "\u3067\u304D\u3042\u304C\u308A\u307E\u3057\u305F", body: readyText(r.noText) })
       };
       var TOKEN_RE = /^[A-Za-z0-9_:.\-]{20,400}$/;
