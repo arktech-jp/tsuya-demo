@@ -1,13 +1,13 @@
 // 体験版だけの「試す時刻」（0025）。本番の画面（app/web/）には入れない（tools/demo/build-demo.js が index.html にだけ足す）
 //   夜に開くと「営業時間外」で「今すぐ」が押せないので、時刻を選んで朝・昼の流れを試せるようにする
-//   - 選べるのは「いまの時刻」（初めの値）／「平日の朝 7:40」／「平日の昼 12:10」。選ぶと ?t=0740 などを付けてページを開き直す
+//   - 選べるのは「いまの時刻」（初めの値）／「平日の朝 7:20」（0026）／「平日の朝 7:40」／「平日の昼 12:10」。選ぶと ?t=0740 などを付けてページを開き直す
 //   - ページ全体の時計（Date）を同じだけずらす。画面・サーバーのまね（demo-backend.js）・できあがりまでの時間・取り消せるかの判定が、みな同じ時計を見る
 //     時計はずらした時刻から進む。demo-backend.js より先に読む
 //   - 平日：日本時間の今日が土日なら、次の月曜にする
 (function () {
   'use strict';
-  var TIMES = { '0740': [7, 40], '1210': [12, 10] };
-  var CHOICES = [['', 'いまの時刻'], ['0740', '平日の朝 7:40'], ['1210', '平日の昼 12:10']];
+  var TIMES = { '0720': [7, 20], '0740': [7, 40], '1210': [12, 10] };
+  var CHOICES = [['', 'いまの時刻'], ['0720', '平日の朝 7:20'], ['0740', '平日の朝 7:40'], ['1210', '平日の昼 12:10']];
   var t = null;
   try { t = new URLSearchParams(location.search).get('t'); } catch (e) { t = null; }
   if (!Object.prototype.hasOwnProperty.call(TIMES, t)) t = '';
@@ -34,7 +34,8 @@
 
   // メニューの一番上の小さな選択（試験用のお支払いと同じ部品・同じ見た目）。メニューの画面の時だけ出す
   function mount() {
-    var band = document.getElementById('band'), main = document.getElementById('main');
+    // 上の帯（0026。#hd）の下、メニューの画面の一番上に置く
+    var band = document.getElementById('hd'), main = document.getElementById('main');
     if (!band || !main) return;
     var wrap = document.createElement('div'); wrap.className = 'in'; wrap.id = 'demotimebox';
     var box = document.createElement('div'); box.className = 'paybox'; box.style.marginTop = '12px';

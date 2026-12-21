@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>成城 つや ご注文・ご予約（体験版）</title>
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.webmanifest?v=435bd44cb7">
+<link rel="manifest" href="manifest.webmanifest?v=13f6bb5df6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="成城 つや">
 <meta name="theme-color" content="#f6f3ec">
 <link rel="icon" href="img/logo.png">
-<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=435bd44cb7">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=435bd44cb7">
+<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=13f6bb5df6">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=13f6bb5df6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Noto+Sans+JP:wght@400;500;700&family=Inter:wght@500;700&display=swap">
@@ -237,23 +237,189 @@ main{padding-bottom:130px}
 .ghost.sure{border-color:var(--warn);color:var(--warn);background:var(--warn-t)}
 .ds{display:block}
 
+
+/* ===== 0026 見本 第2弾（docs/design/0026/mock.html から取った。寸法・色は見本のまま） ===== */
+:root{--gold-ink:#8b6a2e;--gold-ink2:#765a26;--muted2:#5f584d;--full:#ece6da;--hd:60px;--tabs:84px}
+/* 上の帯（60px）。メニューはロゴを小さく（高さ30px）、ほかの画面は見出しの字＋もどる */
+.hd{position:sticky;top:0;z-index:50;height:calc(var(--hd) + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);background:rgba(246,243,236,.96);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.hd img{height:30px;width:auto;display:block}
+.hd .ttl{font-family:var(--mincho);font-weight:800;font-size:1.2rem;letter-spacing:.06em}
+.hd .bk{position:absolute;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.hd .bk svg{width:22px;height:22px}
+body.ready{background:var(--gold-t)}
+body.ready .hd{background:rgba(241,231,210,.97);border-color:#e2d3b2}
+main{padding-bottom:calc(var(--tabs) + 96px + env(safe-area-inset-bottom,0px))}
+main.nobar{padding-bottom:calc(var(--tabs) + 16px + env(safe-area-inset-bottom,0px))}
+main.m-pay{padding-bottom:calc(var(--paybar,220px) + 16px)}
+/* 知らせ（トースト）：上の帯のすぐ下（＋・−・カート・下のタブに重ねない） */
+.toast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + var(--hd) + 8px);bottom:auto;transform:none;max-width:none;min-height:52px;z-index:200;background:var(--sumi);color:var(--on);border-radius:14px;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 16px;box-shadow:var(--shadow);font-size:.92rem;font-weight:500}
+.toast span{flex:1}
+/* 下のタブ（3つ）。高さ 64px＋iPhone の下の余白。字は 12px */
+.tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(64px + max(20px,env(safe-area-inset-bottom,0px)));z-index:55;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:0 8px max(20px,env(safe-area-inset-bottom,0px))}
+.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--muted);min-height:56px;position:relative}
+.tabbar svg{width:26px;height:26px}
+.tabbar [aria-current="page"]{color:var(--ink)}
+.tabbar .dot{position:absolute;top:6px;left:calc(50% + 8px);min-width:20px;height:20px;border-radius:10px;background:var(--warn);color:#fff;font:700 12px/20px var(--num);text-align:center;padding:0 5px}
+/* カートの帯：タブのすぐ上 */
+.bar{position:fixed;left:0;right:0;bottom:calc(64px + max(20px,env(safe-area-inset-bottom,0px)));z-index:54;padding:8px 0;background:linear-gradient(to top,var(--bg) 70%,rgba(246,243,236,0))}
+.bar .cta{min-height:52px;padding:0 24px}
+.mtabs{top:calc(env(safe-area-inset-top,0px) + var(--hd))}
+.hero{gap:10px}
+.ticket{padding:10px 14px 10px 16px;box-shadow:none}
+.ticket .lb{font-size:12px}
+.go{border:1px solid var(--sumi);border-radius:999px;min-height:44px;padding:0 18px;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;background:transparent}
+.card .ds{font-size:12.5px}.foot{font-size:12.5px;padding:28px 0 10px}
+.ph .badge{font-size:12px}
+.sec{padding-top:20px}
+/* 進行中の注文の帯（メニューの上） */
+.ordband{display:flex;align-items:center;gap:12px;background:var(--sumi);color:var(--on);border-radius:16px;min-height:64px;padding:8px 8px 8px 16px;width:100%;text-align:left;box-shadow:var(--shadow)}
+.ordband .no{font:700 1.5rem var(--num);letter-spacing:.02em}
+.ordband .tx{flex:1;line-height:1.35}
+.ordband .tx small{display:block;font-size:12px;color:#e8e0cf;font-weight:700}
+.ordband .tx b{font-size:1rem}
+.ordband .ar{width:44px;height:44px;display:grid;place-items:center}
+.ordband.rd{background:var(--gold-t);color:var(--ink);border:2px solid var(--sumi)}
+.ordband.rd .tx small{color:var(--muted2)}
+/* ご注文（状態）：3段の帯 */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);position:relative;margin:4px 0 0}
+.steps::before{content:"";position:absolute;left:16.6%;right:16.6%;top:17px;height:3px;background:var(--line);border-radius:2px}
+.steps .sbar{position:absolute;left:16.6%;top:17px;height:3px;background:var(--sumi);border-radius:2px}
+.step{display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;z-index:1}
+.step i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--line);color:var(--muted)}
+.step i svg{width:18px;height:18px}
+.step span{font-size:13px;font-weight:700;color:var(--muted)}
+.step.sdone i{background:var(--sumi);border-color:var(--sumi);color:var(--on)}
+.step.sdone span,.step.now span{color:var(--ink)}
+.step.now i{background:var(--card);border:3px solid var(--sumi);color:var(--sumi)}
+.step.now.fin i{background:var(--sumi);color:var(--on)}
+.state{display:flex;flex-direction:column;gap:14px;padding-top:16px}
+.hcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px}
+.hcard .lbl,.rcard .lbl{font-size:13px;font-weight:700;color:var(--muted)}
+.bigno{font:700 76px/1 var(--num);color:var(--sumi);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.eta{display:flex;align-items:baseline;gap:6px;border-top:1px dashed var(--line);padding-top:12px;margin-top:6px;flex-wrap:wrap}
+.eta b{font:700 2rem/1 var(--num)}
+.eta span{font-weight:700;font-size:1.05rem}
+.who{font-size:14px;color:var(--muted)}
+.state .ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.state .ghost svg{width:20px;height:20px}
+.rows{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 16px}
+.rows .rw,.lst .rw{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.rows .rw:first-child,.lst .rw:first-child{border-top:0}
+.rows .rw span:first-child,.lst .rw span:first-child{color:var(--muted);white-space:nowrap}
+.rows .rw span:last-child,.lst .rw span:last-child{text-align:right;font-weight:700}
+.keep{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.keep svg{flex:none;width:20px;height:20px;margin-top:2px;color:var(--gold-ink)}
+.linkrow{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 4px;font-weight:700;width:100%;text-align:left}
+.linkrow svg{width:20px;height:20px}
+.readyh{font-family:var(--mincho);font-weight:800;font-size:2rem;letter-spacing:.06em;text-align:center;margin:6px 0 0}
+.rcard{background:var(--card);border:2px solid var(--sumi);border-radius:24px;padding:18px 20px 20px;text-align:center;box-shadow:var(--shadow)}
+.rcard .bigno{font-size:112px;margin:4px 0 2px}
+.howto{font-size:1.1rem;font-weight:700;text-align:center;line-height:1.5;margin:0}
+body.ready .keep{background:rgba(255,253,248,.7);border-color:#e2d3b2}
+.cxl{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.cxl .rw{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.cxl .rw span:first-child{color:var(--muted)}.cxl .rw span:last-child{font-weight:700}
+.warnbtn{min-height:48px;border-radius:999px;border:1.5px solid var(--warn);color:var(--warn);background:var(--card);font-weight:700;width:100%}
+.warnbtn.sure{background:var(--warn-t)}
+.cxl .note{font-size:13px}
+/* ご注文の確認と支払い（1画面） */
+.co2{display:flex;flex-direction:column;gap:16px;padding-top:16px}
+.sumbox{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px 18px}
+.pk{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pk .lb{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.pk .v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pk .v b{font-size:1.35rem}
+.pk .v .num{font-size:1.75rem;font-weight:700;line-height:1.2}
+.pk .v small,.tag{font-size:13px;font-weight:700;color:var(--gold-ink2);background:var(--gold-t);border-radius:6px;padding:0 6px}
+.ln{border-top:1px dashed var(--line);margin-top:12px;padding-top:8px}
+.ln .sl{font-size:15px;padding:3px 0}
+.chg{display:inline-flex;align-items:center;min-height:44px;font-weight:700;font-size:14px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.sumbox .tot{align-items:baseline;padding-top:10px}
+.sumbox .tot .num{font-size:1.75rem}
+.f label{font-size:14px}
+.namerow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px}
+.namerow .lb{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.namerow b{font-size:1.05rem}
+.paybar{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(60,45,20,.08);padding:4px var(--gut) max(20px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.timer{font-size:13px;font-weight:700;color:var(--muted)}
+.timer b{font:700 1.05rem var(--num);color:var(--ink);margin-left:4px}
+.terms{display:inline-flex;align-items:center;min-height:44px;min-width:44px;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;margin-left:auto}
+.rules{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.5;margin:-6px 0 0}
+.rules div{display:flex;gap:8px}
+.rules dt{font-weight:700;white-space:nowrap}
+.rules dd{margin:0;color:var(--ink)}
+.paybtns{display:flex;flex-direction:column;gap:8px}
+.pay2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 支払いのボタン：全部同じ高さ（52px）。一番上は横いっぱい */
+.pm{height:52px;border-radius:999px;border:1.5px solid var(--sumi);background:var(--card);font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.pm:disabled{opacity:.5;cursor:default}
+.pm.big{background:var(--sumi);color:var(--on);font-size:1.15rem}
+.pm.apple{background:#000;color:#fff;border-color:#000;font:600 1.05rem -apple-system,"Inter",sans-serif}
+.pm.apple.big{font-size:1.2rem}
+.pm.apple svg{width:17px;height:17px;fill:#fff}
+.pm.gpay{background:#000;color:#fff;border-color:#000;font:500 1.15rem "Inter",sans-serif}
+.pm.gpay .g{font:700 1.3rem "Inter",sans-serif;background:conic-gradient(from -45deg,#ea4335 0 25%,#4285f4 0 50%,#34a853 0 75%,#fbbc04 0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pm .tag{font-size:12px}
+/* 受け取り時間（小窓）：いつもの・時台の札・4列のマス */
+.usual{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--gold-t);border:1px solid var(--gold);border-radius:16px;padding:8px 8px 8px 16px}
+.usual .lb{display:block;font-size:12px;font-weight:700;color:var(--muted2)}
+.usual b{font-size:1.1rem}
+.usual .go{background:var(--card)}
+.asap{min-height:52px;padding:4px 16px}
+.asap span{font-size:13px}
+.dates button{width:72px;min-height:64px}
+.dates button b{font-size:1.2rem}
+.dates button span{font-size:12px}
+.ttabs{grid-auto-flow:row;grid-template-columns:repeat(4,1fr);grid-auto-columns:auto}
+.ttabs button{line-height:1.25}
+.ttabs button span{font-size:12px;font-family:var(--num)}
+.ttabs button.full:not([aria-selected="true"]){background:var(--card);border-color:var(--line);color:var(--ink)}
+.hrs{display:flex;gap:8px}
+.hrs button{flex:1;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:.95rem;color:var(--ink)}
+.hrs button[aria-pressed="true"]{border-color:var(--sumi);background:var(--sumi);color:var(--on)}
+.slots{grid-template-columns:repeat(4,1fr)}
+.slots button{height:54px;min-height:54px}
+.slots button b{font-size:1.05rem}
+.slots button span{font-size:12px;font-weight:700;color:inherit}
+.slots button:disabled{background:var(--full);border-color:var(--full);color:var(--muted2)}
+.slots .few span{color:var(--warn)}
+.note{font-size:13px}
+.sheetpad{gap:12px;padding:12px 20px 4px}
+.sh-h h3{font-size:1.45rem}
+/* お店 */
+.store{display:flex;flex-direction:column;gap:14px;padding-top:16px}
+.shead{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 2px}
+.shead img{height:44px}
+.opn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 12px}
+.opn i{width:8px;height:8px;border-radius:50%;background:#3d6b45}
+.opn.off i{background:var(--muted)}
+.btn2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn2 .ghost{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
+.lst{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 16px}
+.lst .rw{font-size:15px;padding:12px 0}
+.lst a{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid var(--line);font-weight:700;font-size:15px;color:var(--ink);text-decoration:none}
+.lst a:first-child{border-top:0}
+.lst a svg{width:20px;height:20px}
+.ntc{padding:12px 0;font-size:15px;white-space:pre-wrap}
+.cap2{font-size:13px;font-weight:700;color:var(--muted);margin:4px 4px -6px}
 </style>
 </head>
 <body>
-<header class="top"><div class="in">
-  <span class="acts">
-    <button type="button" class="minepill" id="minebtn">注文履歴</button>
-    <button type="button" class="cartpill" id="cart" aria-label="カートを開く"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h10l-1 9H4z"/><path d="M6 5V4a2 2 0 0 1 4 0v1"/></svg><span id="cc" class="num">0</span></button>
-  </span>
-</div></header>
-<!-- 横長のロゴの帯（0023。高さ84px・ロゴは高さ50pxで左右・上下とも真ん中）。店名はこの絵だけ（文字の見出しは出さない。alt は空） -->
-<div class="band" id="band"><img src="img/logo-wide.png" alt="" width="140" height="50"></div>
+<!-- 上の帯（0026）：メニューは小さなロゴ、ほかの画面は見出しの字。もどるは見出しの左 -->
+<header class="hd" id="hd"><button type="button" class="bk" id="backbtn" aria-label="もどる" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><img id="hdlogo" src="img/logo-wide.png" alt="成城 つや" width="84" height="30"><b class="ttl" id="hdttl" hidden></b></header>
 <main id="main"><p class="empty">読み込んでいます…</p></main>
 <div class="bar" id="bar" hidden><div class="in"><button type="button" class="cta" id="barbtn"></button></div></div>
+<!-- 下のタブ（0026）：メニュー・ご注文・お店 -->
+<nav class="tabbar" id="tabbar" aria-label="画面">
+  <button type="button" id="tab-menu" data-tab="menu"><span class="ic" aria-hidden="true"></span><span>メニュー</span></button>
+  <button type="button" id="tab-order" data-tab="order"><span class="ic" aria-hidden="true"></span><span>ご注文</span><span class="dot num" id="orderdot" hidden></span></button>
+  <button type="button" id="tab-store" data-tab="store"><span class="ic" aria-hidden="true"></span><span>お店</span></button>
+</nav>
 <div id="layer"></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="demo-clock.js?v=435bd44cb7"></script>
-<script src="demo-backend.js?v=435bd44cb7"></script>
-<script type="module" src="reserve.js?v=435bd44cb7"></script>
+<script src="demo-clock.js?v=13f6bb5df6"></script>
+<script src="demo-backend.js?v=13f6bb5df6"></script>
+<script type="module" src="reserve.js?v=13f6bb5df6"></script>
 </body>
 </html>

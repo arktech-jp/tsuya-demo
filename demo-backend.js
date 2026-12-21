@@ -483,6 +483,47 @@
     }
   });
 
+  // app/functions/shared/storeInfo.js
+  var require_storeInfo = __commonJS({
+    "app/functions/shared/storeInfo.js"(exports, module) {
+      "use strict";
+      init_proc();
+      var { TEXT_LIMITS } = require_limits();
+      var STORE_BAD_RE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff<>]/;
+      var TEL_RE = /^[0-9-]*$/;
+      var STORE_URL_RE = /^https:\/\/[^\s<>"'`\\\u0000-\u001f\u007f-\u009f]+$/;
+      var STORE_TEXT_FIELDS = { address: "address", hours: "hours", holiday: "holiday", pickupPlace: "pickupPlace", notice: "notice" };
+      var STORE_URL_FIELDS = ["termsUrl", "lawUrl", "privacyUrl"];
+      var STORE_PUBLIC_FIELDS = ["name", "address", "tel", "hours", "holiday", "pickupPlace", "notice", ...STORE_URL_FIELDS];
+      function storeTextOk(v, max) {
+        return typeof v === "string" && v.length <= max && !STORE_BAD_RE.test(v);
+      }
+      function storeTelOk(v) {
+        return typeof v === "string" && v.length <= TEXT_LIMITS.tel && TEL_RE.test(v);
+      }
+      function storeUrlOk(v) {
+        return typeof v === "string" && v.length <= TEXT_LIMITS.storeUrl && STORE_URL_RE.test(v);
+      }
+      function storeInfoProblem(d) {
+        const x = d && typeof d === "object" ? d : {};
+        for (const k of Object.keys(STORE_TEXT_FIELDS)) if (x[k] != null && !storeTextOk(x[k], TEXT_LIMITS[k])) return `${k} \u306E\u6587\u5B57\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093\uFF08${TEXT_LIMITS[k]}\u6587\u5B57\u307E\u3067\u30FB\u8A18\u53F7\u306E < > \u3068\u898B\u3048\u306A\u3044\u6587\u5B57\u306F\u4F7F\u3048\u307E\u305B\u3093\uFF09`;
+        if (x.tel != null && !storeTelOk(x.tel)) return "\u96FB\u8A71\u306F\u6570\u5B57\u3068\u30CF\u30A4\u30D5\u30F3\u3060\u3051\u306B\u3057\u3066\u304F\u3060\u3055\u3044";
+        for (const k of STORE_URL_FIELDS) if (x[k] != null && x[k] !== "" && !storeUrlOk(x[k])) return `${k} \u306F https:// \u3067\u59CB\u307E\u308B ${TEXT_LIMITS.storeUrl}\u6587\u5B57\u307E\u3067\u306E\u4F4F\u6240\u306B\u3057\u3066\u304F\u3060\u3055\u3044`;
+        return null;
+      }
+      function storePublic(store) {
+        const s = store && typeof store === "object" ? store : {};
+        const out = {};
+        if (storeTextOk(s.name, TEXT_LIMITS.storeName) && s.name.trim()) out.name = s.name;
+        for (const k of Object.keys(STORE_TEXT_FIELDS)) if (storeTextOk(s[k], TEXT_LIMITS[k]) && s[k].trim()) out[k] = s[k].trim();
+        if (storeTelOk(s.tel) && /[0-9]/.test(s.tel)) out.tel = s.tel;
+        for (const k of STORE_URL_FIELDS) if (storeUrlOk(s[k])) out[k] = s[k];
+        return out;
+      }
+      module.exports = { STORE_BAD_RE, TEL_RE, STORE_URL_RE, STORE_PUBLIC_FIELDS, STORE_URL_FIELDS, storeInfoProblem, storePublic, storeTextOk, storeTelOk, storeUrlOk };
+    }
+  });
+
   // app/functions/shared/limits.js
   var require_limits = __commonJS({
     "app/functions/shared/limits.js"(exports, module) {
@@ -503,6 +544,17 @@
         // config/ui.receipt.head（店名の下のひとこと）
         qrUrl: 200,
         // config/ui.receipt.qrUrl（https:// で始まる）
+        // お店のタブ（0026）に出す項目（config/store）
+        hours: 40,
+        // 営業時間の文
+        holiday: 40,
+        // 定休日
+        pickupPlace: 40,
+        // 受け取り場所
+        notice: 120,
+        // お知らせ
+        storeUrl: 200,
+        // termsUrl・lawUrl・privacyUrl（https:// で始まる）
         qrLabel: 20,
         // config/ui.receipt.qrLabel
         catName: 40,
@@ -536,7 +588,7 @@
       }
       function checkStoreText(d) {
         const t = (k, n, label) => d[k] != null && (typeof d[k] !== "string" || d[k].length > n) ? `${label}\u306F${n}\u6587\u5B57\u4EE5\u5185\u306B\u3057\u3066\u304F\u3060\u3055\u3044` : null;
-        return t("name", TEXT_LIMITS.storeName, "\u5E97\u540D") || t("company", TEXT_LIMITS.company, "\u904B\u55B6\u4F1A\u793E") || t("address", TEXT_LIMITS.address, "\u4F4F\u6240") || t("tel", TEXT_LIMITS.tel, "\u96FB\u8A71") || t("receiptMsg", TEXT_LIMITS.receiptMsg, "\u30EC\u30B7\u30FC\u30C8\u306E\u3072\u3068\u3053\u3068") || (d.dailyJobAfterCloseMin != null && !dailyJobAfterCloseOk(d.dailyJobAfterCloseMin) ? "\u65E5\u5831\u306E\u6642\u523B\u306F\u9589\u5E97\u306E0\u301C240\u5206\u5F8C\uFF0815\u5206\u304D\u3056\u307F\uFF09\u306B\u3057\u3066\u304F\u3060\u3055\u3044" : null);
+        return t("name", TEXT_LIMITS.storeName, "\u5E97\u540D") || t("company", TEXT_LIMITS.company, "\u904B\u55B6\u4F1A\u793E") || t("address", TEXT_LIMITS.address, "\u4F4F\u6240") || t("tel", TEXT_LIMITS.tel, "\u96FB\u8A71") || t("receiptMsg", TEXT_LIMITS.receiptMsg, "\u30EC\u30B7\u30FC\u30C8\u306E\u3072\u3068\u3053\u3068") || (d.dailyJobAfterCloseMin != null && !dailyJobAfterCloseOk(d.dailyJobAfterCloseMin) ? "\u65E5\u5831\u306E\u6642\u523B\u306F\u9589\u5E97\u306E0\u301C240\u5206\u5F8C\uFF0815\u5206\u304D\u3056\u307F\uFF09\u306B\u3057\u3066\u304F\u3060\u3055\u3044" : null) || require_storeInfo().storeInfoProblem(d);
       }
       var RATE_LIMITS = {
         // 返金（refundPayment）：1つの端末（ログインの uid）から 1分に5回まで。超えたら1分止める
@@ -2146,6 +2198,7 @@
       var TAB_NAME_MAX = 8;
       var TABS_MAX = 8;
       var BAND_SLOTS = [5, 10, 15, 20, 30];
+      var KEEP_MIN = { def: 60, min: 30, max: 180, step: 10 };
       var BANDS_MAX = 6;
       var CAP_MAX = 999;
       function reserveConfig(raw) {
@@ -2174,6 +2227,8 @@
           prepBaseMin: int(r.prepBaseMin, 0, 60, 3),
           prepSecPerItem: int(r.prepSecPerItem, 5, 600, 45),
           noShowRefund: r.noShowRefund === true,
+          // お預かりの長さ（0026。分。30〜180・10分きざみ。おかしな値は初期値 60）
+          keepMin: Number.isInteger(r.keepMin) && r.keepMin >= KEEP_MIN.min && r.keepMin <= KEEP_MIN.max && r.keepMin % KEEP_MIN.step === 0 ? r.keepMin : KEEP_MIN.def,
           ...withBands(r.tabs)
         };
       }
@@ -2266,6 +2321,7 @@
         return h * 60 + m;
       }
       var pad2 = (n) => String(n).padStart(2, "0");
+      var dayMin = (m) => (m % 1440 + 1440) % 1440;
       function hm(min) {
         return `${Math.floor(min / 60)}:${pad2(min % 60)}`;
       }
@@ -2398,7 +2454,18 @@
           const at = jstDate(day, min);
           const open = at.getTime() - now2.getTime() >= cfg.cutoff * 6e4;
           const room = slotRoom({ cfg, schedule, day, min, slotsDoc, need: Math.max(need, 1) });
-          return { time: hm(min), min, open, left: room.left, cap: room.cap, ok: open && room.ok, why: !open ? "closed" : room.ok ? "ok" : room.code, big: need > room.cap };
+          return {
+            time: hm(min),
+            min,
+            open,
+            left: room.left,
+            cap: room.cap,
+            ok: open && room.ok,
+            why: !open ? "closed" : room.ok ? "ok" : room.code,
+            big: need > room.cap,
+            cancelBy: hm(dayMin(min - cfg.cutoff)),
+            keepBy: hm(dayMin(min + cfg.keepMin))
+          };
         });
       }
       var BAD_CHARS = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤⁦-⁩﻿<>]/;
@@ -2497,6 +2564,8 @@
         return items.length ? { title: p.title, items } : null;
       }
       var SET_PARTS = ["onigiri", "miso", "tonjiru", "karaage"];
+      var ITEM_ARTS = ["onigiri", "miso", "tonjiru", "tamagoyaki", "karaage", "tea-green", "tea-hoji"];
+      var cleanArt = (v) => ITEM_ARTS.includes(v) ? v : "";
       var PARTS_MAX = 6;
       function cleanParts(raw) {
         if (!Array.isArray(raw)) return [];
@@ -2536,10 +2605,12 @@
         const n = t.normalize("NFKC").trim();
         return n && [...n].length <= TAB_NAME_MAX && !BAD_CHARS.test(n) ? n : "";
       }
+      var LAST_PAY_METHODS = ["applePay", "googlePay", "card", "paypay"];
+      var cleanLastPay = (v) => LAST_PAY_METHODS.includes(v) ? v : "";
       function prefsToKeep(p) {
         const x = p && typeof p === "object" ? p : {};
-        const out = { v: 1, name: cleanName(x.name) || "", pick: PICKUP_TYPES.includes(x.pick) ? x.pick : "", tab: cleanPrefTab(x.tab) };
-        return out.name || out.pick || out.tab ? out : null;
+        const out = { v: 1, name: cleanName(x.name) || "", pick: PICKUP_TYPES.includes(x.pick) ? x.pick : "", tab: cleanPrefTab(x.tab), lastPay: cleanLastPay(x.lastPay) };
+        return out.name || out.pick || out.tab || out.lastPay ? out : null;
       }
       function prefsFromKept(raw) {
         let k = raw;
@@ -2551,16 +2622,35 @@
           }
         }
         if (!k || typeof k !== "object" || k.v !== 1) return null;
-        return { name: cleanName(k.name) || "", pick: PICKUP_TYPES.includes(k.pick) ? k.pick : "", tab: cleanPrefTab(k.tab) };
+        return { name: cleanName(k.name) || "", pick: PICKUP_TYPES.includes(k.pick) ? k.pick : "", tab: cleanPrefTab(k.tab), lastPay: cleanLastPay(k.lastPay) };
+      }
+      function readyText(noText) {
+        return "\u756A\u53F7 " + noText + " \u304C\u3067\u304D\u3042\u304C\u308A\u307E\u3057\u305F\u3002\u30B9\u30BF\u30C3\u30D5\u306B\u753B\u9762\u3092\u898B\u305B\u3066\u304A\u53D7\u3051\u53D6\u308A\u304F\u3060\u3055\u3044";
       }
       function appNoText(n) {
         return "A" + String(n).padStart(2, "0");
       }
+      var asDate = (v) => v == null ? null : v instanceof Date ? v : typeof v.toDate === "function" ? v.toDate() : new Date(v);
+      function cancelDeadline(r, cfg) {
+        if (!r || r.type !== "slot") return null;
+        const at = asDate(r.pickupAt);
+        return at && !Number.isNaN(at.getTime()) ? new Date(at.getTime() - cfg.cutoff * 6e4) : null;
+      }
       function customerCanCancel(r, cfg, now2) {
         if (!r || r.status !== RESERVE_STATUS.CONFIRMED || r.type !== "slot") return false;
         if (r.orderStatus && r.orderStatus !== RESERVE_ORDER_STATUS.SCHEDULED) return false;
-        const at = r.pickupAt instanceof Date ? r.pickupAt : r.pickupAt && typeof r.pickupAt.toDate === "function" ? r.pickupAt.toDate() : new Date(r.pickupAt);
-        return at.getTime() - now2.getTime() >= cfg.cutoff * 6e4;
+        const d = cancelDeadline(r, cfg);
+        return !!d && now2.getTime() <= d.getTime();
+      }
+      function keepUntilOf(r, cfg, readyAt) {
+        const ms = cfg.keepMin * 6e4, ready2 = asDate(readyAt), pick = asDate(r && r.pickupAt);
+        if (!r) return null;
+        if (r.type === "slot") {
+          if (!pick) return null;
+          const base = ready2 && ready2.getTime() > pick.getTime() ? ready2 : pick;
+          return new Date(base.getTime() + ms);
+        }
+        return ready2 ? new Date(ready2.getTime() + ms) : null;
       }
       function salesDayOf({
         pickupDay
@@ -2632,6 +2722,13 @@
         PREFS_KEY,
         prefsToKeep,
         prefsFromKept,
+        LAST_PAY_METHODS,
+        KEEP_MIN,
+        keepUntilOf,
+        cancelDeadline,
+        ITEM_ARTS,
+        cleanArt,
+        readyText,
         TIME_TABS_DEFAULT,
         TAB_NAME_MAX,
         TABS_MAX,
@@ -2716,7 +2813,8 @@
         ...require_close(),
         ...require_daily(),
         ...require_devices(),
-        ...require_reserve()
+        ...require_reserve(),
+        ...require_storeInfo()
       };
     }
   });
@@ -3726,10 +3824,11 @@
       init_proc();
       var shared = require_shared();
       var { inEmulatorOrTest } = require_square();
-      var { STORE, KEEP_DAYS } = shared;
+      var { STORE, KEEP_DAYS, readyText } = shared;
       var KINDS = {
         accepted: (r) => ({ title: "\u3054\u6CE8\u6587\u3092\u53D7\u3051\u4ED8\u3051\u307E\u3057\u305F", body: `\u756A\u53F7 ${r.noText}\u3002${r.type === "asap" ? "\u3067\u304D\u3042\u304C\u3063\u305F\u3089\u304A\u77E5\u3089\u305B\u3057\u307E\u3059" : `\u53D7\u3051\u53D6\u308A\u306F ${r.pickupText} \u3067\u3059`}` }),
-        ready: (r) => ({ title: "\u3067\u304D\u3042\u304C\u308A\u307E\u3057\u305F", body: `\u756A\u53F7 ${r.noText}\u3002\u53D7\u3051\u53D6\u308A\u306E\u68DA\u304B\u3089\u304A\u6301\u3061\u304F\u3060\u3055\u3044` })
+        // 12/21 皓亮の決定（受け取り）：スタッフに画面を見せて受け取る（0026）
+        ready: (r) => ({ title: "\u3067\u304D\u3042\u304C\u308A\u307E\u3057\u305F", body: readyText(r.noText) })
       };
       var TOKEN_RE = /^[A-Za-z0-9_:.\-]{20,400}$/;
       var TOKENS_MAX = 3;
@@ -3856,7 +3955,13 @@
         freshOnlyAt,
         popularOf,
         cleanParts,
-        cleanBadge
+        cleanBadge,
+        cleanArt,
+        keepUntilOf,
+        cancelDeadline,
+        storePublic,
+        toMin,
+        jstMin
       } = shared;
       var STORE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
       var RID_RE = /^[A-Za-z0-9_-]{22,40}$/;
@@ -3926,7 +4031,7 @@
         const cats = (menu.cats || []).map((c) => ({ id: c.id, name: c.name, color: c.color || "" }));
         const opts = (menu.opts || []).map((o) => ({ id: o.id, name: o.name, price: o.price }));
         const list = items.filter((it) => it.active !== false && it.kind !== "open" && it.app !== false && Number.isInteger(it.price)).map((it) => {
-          const parts = cleanParts(it.parts), badge = cleanBadge(it.badge);
+          const parts = cleanParts(it.parts), badge = cleanBadge(it.badge), art = cleanArt(it.art);
           return {
             id: it.id,
             name: it.name,
@@ -3938,10 +4043,19 @@
             order: it.order || 0,
             photo: typeof it.photo === "string" ? it.photo : "",
             ...parts.length ? { parts } : {},
-            ...badge ? { badge } : {}
+            ...badge ? { badge } : {},
+            ...art ? { art } : {}
           };
         }).sort((a, b) => cats.findIndex((c) => c.id === a.cat) - cats.findIndex((c) => c.id === b.cat) || a.order - b.order);
         return { cats, opts, items: list };
+      }
+      function openTextOf(store, now2, today, cutoff) {
+        const open = toMin(store && store.open), close = toMin(store && store.close);
+        if (open == null || close == null) return "";
+        const min = jstMin(now2), sameDay = jstDay(now2) === today;
+        if (sameDay && min >= open && min < close) return "\u55B6\u696D\u4E2D \u30FB " + hm(close) + "\u307E\u3067";
+        if (sameDay && min < open) return "\u55B6\u696D\u6642\u9593\u5916 \u30FB " + hm(open) + "\u304B\u3089";
+        return "\u55B6\u696D\u6642\u9593\u5916 \u30FB \u660E\u65E5" + hm(open) + "\u304B\u3089";
       }
       async function reserveInfo({ db: db2, storeId, now: now2 = /* @__PURE__ */ new Date(), input = {} }) {
         if (typeof storeId !== "string" || !STORE_ID_RE.test(storeId)) return fail("bad-request", "\u5E97\u304C\u5206\u304B\u308A\u307E\u305B\u3093");
@@ -3964,13 +4078,16 @@
         const asapOpen = !!pk.ok && slotCap(S2.cfg, S2.schedule, pk.day, pk.min) > 0;
         const menu = publicMenu(S2.menu, items);
         return {
+          // お店のタブ（0026）：一覧の項目だけ・確かめに通った物だけ（会社名・レシートの文・dayCutoff などは返さない）。営業中の印はサーバーが出す
+          store: { ...storePublic(S2.store), openText: openTextOf(S2.store, now2, today, S2.cutoff) },
+          keepMin: S2.cfg.keepMin,
           ok: true,
           storeName: S2.store.name || "",
           open: S2.store.open,
           close: S2.store.close,
           on: S2.cfg.on,
           paused: pausedAt(S2.live, now2),
-          asap: { on: S2.cfg.asap, open: asapOpen, waitMin },
+          asap: { on: S2.cfg.asap, open: asapOpen, waitMin, readyText: hm(jstMin(new Date(now2.getTime() + waitMin * 6e4))) },
           slot: S2.cfg.slot,
           cutoff: S2.cfg.cutoff,
           itemsMax: ITEMS_MAX,
@@ -4070,10 +4187,28 @@
             holdUntil,
             createdAt: now2,
             updatedAt: now2,
-            expireAt: keepUntil(pk.at)
+            expireAt: keepUntil(pk.at),
+            // 取り消しの締め（予約だけ）とお預かりの時刻（0026。サーバーの式。予約は受け取り時刻から。できあがった時に数え直す）
+            cancelUntil: cancelDeadline({ type: pk.type, pickupAt: pk.at }, S2.cfg),
+            keepUntil: keepUntilOf({ type: pk.type, pickupAt: pk.at }, S2.cfg, null)
           };
           tx.create(ref, doc);
-          return { ok: true, reservationId: rid, status: RS.HOLD, total: priced.total, taxes: priced.taxes, lines: doc.lines, pickupDay: pk.day, pickupText: doc.pickupText, pickupAt: pk.at.toISOString(), type: pk.type, waitMin: doc.waitMin, holdUntil: holdUntil.toISOString() };
+          return {
+            ok: true,
+            reservationId: rid,
+            status: RS.HOLD,
+            total: priced.total,
+            taxes: priced.taxes,
+            lines: doc.lines,
+            pickupDay: pk.day,
+            pickupText: doc.pickupText,
+            pickupAt: pk.at.toISOString(),
+            type: pk.type,
+            waitMin: doc.waitMin,
+            holdUntil: holdUntil.toISOString(),
+            cancelUntil: doc.cancelUntil ? doc.cancelUntil.toISOString() : null,
+            keepUntil: doc.keepUntil ? doc.keepUntil.toISOString() : null
+          };
         }, { maxAttempts: 30 });
       }
       function releaseSlot(tx, { base, r, inc, now: now2 }) {
@@ -4318,7 +4453,7 @@
         const base = db2.doc(`stores/${storeId}`);
         const oref = base.collection(STORE.orders).doc(orderId);
         return db2.runTransaction(async (tx) => {
-          const [os, rs] = await tx.getAll(oref, base.collection(STORE.reservations).doc(orderId));
+          const [os, rs, rcfg] = await tx.getAll(oref, base.collection(STORE.reservations).doc(orderId), base.collection(STORE.config).doc("reserve"));
           if (!os.exists) return { skipped: "no-order" };
           const o = os.data();
           if (o.status !== ROS.SCHEDULED) return { skipped: o.status };
@@ -4336,7 +4471,8 @@
           const status = alloc.kitchen > 0 ? ORDER_STATUS.ACCEPTED : ORDER_STATUS.READY;
           tx.update(oref, { status, lines, kitchen: alloc.kitchen, releasedAt: now2, statusAt: now2, statusLog: [...o.statusLog || [], { status, at: now2 }], ...status === ORDER_STATUS.READY ? { readyAt: now2 } : {} });
           const r = rs.exists ? rs.data() : {};
-          if (rs.exists) tx.update(rs.ref, { orderStatus: status, updatedAt: now2 });
+          const keep = status === ORDER_STATUS.READY && rs.exists ? keepUntilOf(r, reserveConfig(configWithDefaults("reserve", rcfg.exists ? rcfg.data() : {})), now2) : null;
+          if (rs.exists) tx.update(rs.ref, { orderStatus: status, updatedAt: now2, ...keep ? { keepUntil: keep, readyAt: now2 } : {} });
           if (alloc.kitchen > 0 || lines.length) {
             tx.set(base.collection(STORE.printJobs).doc(orderId + "-kitchen"), {
               kind: "kitchenTicket",
@@ -4495,6 +4631,11 @@
         if (!s.exists) return null;
         const r = s.data();
         const upd = { orderStatus: to, updatedAt: now2 };
+        if (to === ORDER_STATUS.READY) {
+          const c = await db2.doc(`stores/${storeId}/${STORE.config}/reserve`).get();
+          const keep = keepUntilOf(r, reserveConfig(configWithDefaults("reserve", c.exists ? c.data() : {})), now2);
+          if (keep) Object.assign(upd, { keepUntil: keep, readyAt: now2 });
+        }
         if (to === ORDER_STATUS.HANDED && r.status === RS.CONFIRMED) Object.assign(upd, { status: RS.HANDED, handedAt: now2 });
         if (to !== ORDER_STATUS.HANDED && r.status === RS.HANDED) upd.status = RS.CONFIRMED;
         await ref.update(upd);
@@ -4522,6 +4663,7 @@
         kitchenQueue,
         publicMenu,
         loadStore,
+        openTextOf,
         STORE_ID_RE,
         RID_RE,
         UNKNOWN_GIVE_UP_MS,
@@ -4533,7 +4675,7 @@
   // demo-plan:plan.json
   var require_plan = __commonJS({
     "demo-plan:plan.json"(exports, module) {
-      module.exports = [{ path: "templates/default", data: { config: { menu: { cats: [], opts: [], draft: false }, pricing: { rule: "same", round: "1", openPrice: { on: false } }, schedule: { auto: true, windows: [] }, store: { name: "", company: "", address: "", tel: "", receiptMsg: "", open: "10:00", close: "19:00", floatR1: 3e4, floatR2: 3e4, thYellow: 2, thRed: 4, dayCutoff: "04:00" }, devices: { ipads: [], printers: [], terminals: [] }, reserve: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] }, delivery: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } }, ui: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } }, staff: { names: [] }, print: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, locked: { tax: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" }, invoice: { number: "" }, payment: { provider: "square", methods: ["cash", "card", "ic", "qr"] }, openPrice: { on: false, min: 1, max: 99999 }, close: { alertYen: 1e3 }, export: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, note: "\u8A66\u4F5C\uFF08prototype/src\uFF09\u306E\u521D\u671F\u5024\u304B\u3089\u4F5C\u3063\u305F\u5168\u5E97\u5171\u901A\u306E\u578B", source: "prototype" } }, { path: "tenants/demo", data: { status: "active", name: "\u898B\u672C\u306E\u5E97\uFF08\u67B6\u7A7A\uFF09", features: { reserve: true, delivery: true, stock: true, eatIn: true } } }, { path: "stores/demo/config/devices", data: { ipads: [{ id: "p1", name: "iPad 1", role: "\u30EC\u30B81" }, { id: "p2", name: "iPad 2", role: "\u30EC\u30B82" }, { id: "p3", name: "iPad 3", role: "\u30AD\u30C3\u30C1\u30F3" }, { id: "p4", name: "iPad 4\uFF08\u4E88\u5099\uFF09", role: "\u53D7\u3051\u6E21\u3057\u8868\u793A" }], printers: [{ id: "k", place: "\u30AD\u30C3\u30C1\u30F3", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r1", place: "\u30EC\u30B81", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r2", place: "\u30EC\u30B82", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }], terminals: [{ id: "t1", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 1", reg: "r1" }, { id: "t2", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 2", reg: "r2" }] } }, { path: "stores/demo/config/menu", data: { cats: [{ id: "onigiri", name: "\u304A\u306B\u304E\u308A", color: "oni" }, { id: "side", name: "\u6C41\u7269\u30FB\u304A\u304B\u305A", color: "side" }, { id: "drink", name: "\u30C9\u30EA\u30F3\u30AF", color: "drink" }], opts: [], draft: true } }, { path: "stores/demo/config/pricing", data: { rule: "same", round: "1" } }, { path: "stores/demo/config/schedule", data: { auto: false, windows: [] } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", company: "\u30C8\u30E9\u30B9\u30C8\u30A2\u30FC\u30AF\u5408\u540C\u4F1A\u793E", dayCutoff: "04:00" } }, { path: "stores/demo/items/hoji", data: { cat: "drink", name: "\u307B\u3046\u3058\u8336", ab: "\u307B", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 20 } }, { path: "stores/demo/items/ikura", data: { cat: "onigiri", name: "\u3044\u304F\u3089", ab: "\u3044", price: 480, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 80 } }, { path: "stores/demo/items/kara3", data: { cat: "side", name: "\u5510\u63DA\u3052 3\u500B", ab: "\u63DA", price: 380, kind: "both", opts: [], active: true, prep: 4, alert: 1, order: 40 } }, { path: "stores/demo/items/karaage", data: { cat: "onigiri", name: "\u5510\u63DA\u3052", ab: "\u5510", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 60 } }, { path: "stores/demo/items/konbu", data: { cat: "onigiri", name: "\u6606\u5E03", ab: "\u6606", price: 250, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 30 } }, { path: "stores/demo/items/mentai", data: { cat: "onigiri", name: "\u660E\u592A\u5B50", ab: "\u660E", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 50 } }, { path: "stores/demo/items/miso", data: { cat: "side", name: "\u5473\u564C\u6C41", ab: "\u5473", price: 200, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 20 } }, { path: "stores/demo/items/sake", data: { cat: "onigiri", name: "\u9BAD", ab: "\u9BAD", price: 280, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 10 } }, { path: "stores/demo/items/shio", data: { cat: "onigiri", name: "\u5869\u3080\u3059\u3073", ab: "\u5869", price: 200, kind: "both", opts: [], active: true, prep: 12, alert: 3, order: 70 } }, { path: "stores/demo/items/tamago", data: { cat: "side", name: "\u5375\u713C\u304D", ab: "\u5375", price: 200, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 30 } }, { path: "stores/demo/items/tea", data: { cat: "drink", name: "\u7DD1\u8336", ab: "\u7DD1", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 10 } }, { path: "stores/demo/items/tonjiru", data: { cat: "side", name: "\u8C5A\u6C41", ab: "\u8C5A", price: 350, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 10 } }, { path: "stores/demo/items/tuna", data: { cat: "onigiri", name: "\u30C4\u30CA\u30DE\u30E8", ab: "\u30C4", price: 280, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 40 } }, { path: "stores/demo/items/ume", data: { cat: "onigiri", name: "\u6885", ab: "\u6885", price: 250, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 20 } }, { path: "stores/demo/config/reserve", data: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] } }, { path: "stores/demo/config/delivery", data: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } } }, { path: "stores/demo/config/ui", data: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } } }, { path: "stores/demo/config/staff", data: { names: ["\u898B\u672C \u306F\u306A\u3053", "\u898B\u672C \u305F\u308D\u3046"] } }, { path: "stores/demo/config/print", data: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, { path: "stores/demo/locked/tax", data: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" } }, { path: "stores/demo/locked/invoice", data: { number: "" } }, { path: "stores/demo/locked/payment", data: { provider: "square", methods: ["cash", "card", "ic", "qr"] } }, { path: "stores/demo/locked/openPrice", data: { on: false, min: 1, max: 99999 } }, { path: "stores/demo/locked/close", data: { alertYen: 1e3 } }, { path: "stores/demo/locked/export", data: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, { path: "tenants/demo", data: { status: "active" } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", open: "07:00", close: "19:00" }, merge: true }, { path: "stores/demo/config/reserve", data: { on: true, slot: 5, cap: 20, cutoff: 30, days: 3, lead: 15, popular: { title: "\u4EBA\u6C17\u306E\u304A\u306B\u304E\u308A\u30BB\u30C3\u30C8", items: ["set-a", "set-b", "set-c"] } } }, { path: "stores/demo/items/set-a", data: { cat: "set", name: "\u30BB\u30C3\u30C8A", ab: "A", price: 650, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 10, desc: "\u304A\u306B\u304E\u308A2\u500B\uFF0B\u5473\u564C\u6C41", parts: ["onigiri", "onigiri", "miso"], badge: "\u4EEE" } }, { path: "stores/demo/items/set-b", data: { cat: "set", name: "\u30BB\u30C3\u30C8B", ab: "B", price: 780, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 20, desc: "\u304A\u306B\u304E\u308A2\u500B\uFF0B\u8C5A\u6C41", parts: ["onigiri", "onigiri", "tonjiru"], badge: "\u4EEE" } }, { path: "stores/demo/items/set-c", data: { cat: "set", name: "\u30BB\u30C3\u30C8C", ab: "C", price: 980, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 30, desc: "\u304A\u306B\u304E\u308A3\u500B\uFF0B\u5510\u63DA\u3052", parts: ["onigiri", "onigiri", "onigiri", "karaage"], badge: "\u4EEE" } }, { path: "stores/demo/locked/payment", data: { squareLocationId: "DEMO", squareAppId: "sandbox-sq0idb-demo" } }];
+      module.exports = [{ path: "templates/default", data: { config: { menu: { cats: [], opts: [], draft: false }, pricing: { rule: "same", round: "1", openPrice: { on: false } }, schedule: { auto: true, windows: [] }, store: { name: "", company: "", address: "", tel: "", receiptMsg: "", open: "10:00", close: "19:00", floatR1: 3e4, floatR2: 3e4, thYellow: 2, thRed: 4, dayCutoff: "04:00" }, devices: { ipads: [], printers: [], terminals: [] }, reserve: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] }, delivery: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } }, ui: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } }, staff: { names: [] }, print: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, locked: { tax: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" }, invoice: { number: "" }, payment: { provider: "square", methods: ["cash", "card", "ic", "qr"] }, openPrice: { on: false, min: 1, max: 99999 }, close: { alertYen: 1e3 }, export: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, note: "\u8A66\u4F5C\uFF08prototype/src\uFF09\u306E\u521D\u671F\u5024\u304B\u3089\u4F5C\u3063\u305F\u5168\u5E97\u5171\u901A\u306E\u578B", source: "prototype" } }, { path: "tenants/demo", data: { status: "active", name: "\u898B\u672C\u306E\u5E97\uFF08\u67B6\u7A7A\uFF09", features: { reserve: true, delivery: true, stock: true, eatIn: true } } }, { path: "stores/demo/config/devices", data: { ipads: [{ id: "p1", name: "iPad 1", role: "\u30EC\u30B81" }, { id: "p2", name: "iPad 2", role: "\u30EC\u30B82" }, { id: "p3", name: "iPad 3", role: "\u30AD\u30C3\u30C1\u30F3" }, { id: "p4", name: "iPad 4\uFF08\u4E88\u5099\uFF09", role: "\u53D7\u3051\u6E21\u3057\u8868\u793A" }], printers: [{ id: "k", place: "\u30AD\u30C3\u30C1\u30F3", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r1", place: "\u30EC\u30B81", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }, { id: "r2", place: "\u30EC\u30B82", model: "\u30B9\u30BF\u30FC\u7CBE\u5BC6 mC-Print3" }], terminals: [{ id: "t1", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 1", reg: "r1" }, { id: "t2", name: "Square \u30BF\u30FC\u30DF\u30CA\u30EB 2", reg: "r2" }] } }, { path: "stores/demo/config/menu", data: { cats: [{ id: "onigiri", name: "\u304A\u306B\u304E\u308A", color: "oni" }, { id: "side", name: "\u6C41\u7269\u30FB\u304A\u304B\u305A", color: "side" }, { id: "drink", name: "\u30C9\u30EA\u30F3\u30AF", color: "drink" }], opts: [], draft: true } }, { path: "stores/demo/config/pricing", data: { rule: "same", round: "1" } }, { path: "stores/demo/config/schedule", data: { auto: false, windows: [] } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", company: "\u30C8\u30E9\u30B9\u30C8\u30A2\u30FC\u30AF\u5408\u540C\u4F1A\u793E", dayCutoff: "04:00" } }, { path: "stores/demo/items/hoji", data: { cat: "drink", name: "\u307B\u3046\u3058\u8336", ab: "\u307B", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 20, art: "tea-hoji" } }, { path: "stores/demo/items/ikura", data: { cat: "onigiri", name: "\u3044\u304F\u3089", ab: "\u3044", price: 480, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 80 } }, { path: "stores/demo/items/kara3", data: { cat: "side", name: "\u5510\u63DA\u3052 3\u500B", ab: "\u63DA", price: 380, kind: "both", opts: [], active: true, prep: 4, alert: 1, order: 40, art: "karaage" } }, { path: "stores/demo/items/karaage", data: { cat: "onigiri", name: "\u5510\u63DA\u3052", ab: "\u5510", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 60 } }, { path: "stores/demo/items/konbu", data: { cat: "onigiri", name: "\u6606\u5E03", ab: "\u6606", price: 250, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 30 } }, { path: "stores/demo/items/mentai", data: { cat: "onigiri", name: "\u660E\u592A\u5B50", ab: "\u660E", price: 320, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 50 } }, { path: "stores/demo/items/miso", data: { cat: "side", name: "\u5473\u564C\u6C41", ab: "\u5473", price: 200, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 20, art: "miso" } }, { path: "stores/demo/items/sake", data: { cat: "onigiri", name: "\u9BAD", ab: "\u9BAD", price: 280, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 10 } }, { path: "stores/demo/items/shio", data: { cat: "onigiri", name: "\u5869\u3080\u3059\u3073", ab: "\u5869", price: 200, kind: "both", opts: [], active: true, prep: 12, alert: 3, order: 70 } }, { path: "stores/demo/items/tamago", data: { cat: "side", name: "\u5375\u713C\u304D", ab: "\u5375", price: 200, kind: "both", opts: [], active: true, prep: 6, alert: 2, order: 30, art: "tamagoyaki" } }, { path: "stores/demo/items/tea", data: { cat: "drink", name: "\u7DD1\u8336", ab: "\u7DD1", price: 150, kind: "shelf", opts: [], active: true, prep: 20, alert: 5, order: 10, art: "tea-green" } }, { path: "stores/demo/items/tonjiru", data: { cat: "side", name: "\u8C5A\u6C41", ab: "\u8C5A", price: 350, kind: "fresh", opts: [], active: true, prep: 0, alert: 0, order: 10, art: "tonjiru" } }, { path: "stores/demo/items/tuna", data: { cat: "onigiri", name: "\u30C4\u30CA\u30DE\u30E8", ab: "\u30C4", price: 280, kind: "both", opts: [], active: true, prep: 8, alert: 3, order: 40 } }, { path: "stores/demo/items/ume", data: { cat: "onigiri", name: "\u6885", ab: "\u6885", price: 250, kind: "both", opts: [], active: true, prep: 10, alert: 3, order: 20 } }, { path: "stores/demo/config/reserve", data: { on: false, slot: 5, cap: 20, peakCap: 10, cutoff: 30, days: 7, lead: 15, pay: "app", bands: [], per5: 0, asap: true, prepBaseMin: 3, prepSecPerItem: 45, noShowRefund: false, tabs: [{ name: "\u671D", from: "7:00" }, { name: "\u663C", from: "10:00" }, { name: "\u5348\u5F8C", from: "14:00" }, { name: "\u5915\u65B9", from: "17:00" }] } }, { path: "stores/demo/config/delivery", data: { pausedUntil: "", busyAdd: 0, off: [], ch: { uber: { on: false, prep: 15, markup: 0, fee: "" }, demaekan: { on: false, prep: 15, markup: 0, fee: "" }, rocket: { on: false, prep: 15, markup: 0, fee: "" } } } }, { path: "stores/demo/config/ui", data: { reg: { cols: 4, size: "m", showPrice: true, showPhoto: false, showStock: true, quickCash: true, accent: "black", words: { pay: "\u4F1A\u8A08\u3078", takeout: "\u6301\u3061\u5E30\u308A", eatin: "\u5E97\u5185" } }, features: { reserve: true, delivery: true, stock: true, eatIn: true }, receipt: { head: "", qrUrl: "", qrLabel: "" }, resv: { notice: "" } } }, { path: "stores/demo/config/staff", data: { names: ["\u898B\u672C \u306F\u306A\u3053", "\u898B\u672C \u305F\u308D\u3046"] } }, { path: "stores/demo/config/print", data: { autoReceipt: true, numberTag: true, kitchenFallback: "none", staleMin: 30 } }, { path: "stores/demo/locked/tax", data: { rates: { takeout: 8, eatin: 10, reserve: 8, delivery: 8 }, calc: "inclusive-per-receipt-by-rate", rounding: "floor" } }, { path: "stores/demo/locked/invoice", data: { number: "" } }, { path: "stores/demo/locked/payment", data: { provider: "square", methods: ["cash", "card", "ic", "qr"] } }, { path: "stores/demo/locked/openPrice", data: { on: false, min: 1, max: 99999 } }, { path: "stores/demo/locked/close", data: { alertYen: 1e3 } }, { path: "stores/demo/locked/export", data: { sheetId: "", sheetName: "\u65E5\u3054\u3068", business: "" } }, { path: "tenants/demo", data: { status: "active" } }, { path: "stores/demo/config/store", data: { name: "\u6210\u57CE \u3064\u3084", open: "07:00", close: "19:00", address: "\u6771\u4EAC\u90FD\u4E16\u7530\u8C37\u533A\u6210\u57CE \u25EF-\u25EF-\u25EF", tel: "03-0000-0000", hours: "7:00\u301C19:00", holiday: "\u672A\u5B9A", pickupPlace: "\u5165\u53E3\u53F3\u306E\u30AB\u30A6\u30F3\u30BF\u30FC", notice: "\u5E74\u672B\u5E74\u59CB\u306E\u304A\u4F11\u307F" }, merge: true }, { path: "stores/demo/config/reserve", data: { on: true, slot: 5, cap: 20, cutoff: 30, days: 3, lead: 15, popular: { title: "\u304A\u306B\u304E\u308A\u30BB\u30C3\u30C8", items: ["set-a", "set-b", "set-c"] } } }, { path: "stores/demo/items/set-a", data: { cat: "set", name: "\u30BB\u30C3\u30C8A", ab: "A", price: 650, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 10, desc: "\u304A\u306B\u304E\u308A2\u500B\uFF0B\u5473\u564C\u6C41", parts: ["onigiri", "onigiri", "miso"], badge: "\u4EEE" } }, { path: "stores/demo/items/set-b", data: { cat: "set", name: "\u30BB\u30C3\u30C8B", ab: "B", price: 780, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 20, desc: "\u304A\u306B\u304E\u308A2\u500B\uFF0B\u8C5A\u6C41", parts: ["onigiri", "onigiri", "tonjiru"], badge: "\u4EEE" } }, { path: "stores/demo/items/set-c", data: { cat: "set", name: "\u30BB\u30C3\u30C8C", ab: "C", price: 980, kind: "both", opts: [], active: true, prep: 0, alert: 0, order: 30, desc: "\u304A\u306B\u304E\u308A3\u500B\uFF0B\u5510\u63DA\u3052", parts: ["onigiri", "onigiri", "onigiri", "karaage"], badge: "\u4EEE" } }, { path: "stores/demo/locked/payment", data: { squareLocationId: "DEMO", squareAppId: "sandbox-sq0idb-demo" } }];
     }
   });
 
@@ -4578,7 +4720,8 @@
   async function kitchen() {
     for (const r of await mine()) {
       if (r.status === "confirmed" && r.orderStatus !== "ready" && r.paidAt && Date.now() - new Date(r.paidAt.toDate ? r.paidAt.toDate() : r.paidAt).getTime() > 2e4) {
-        await db.doc(`stores/${S}/reservations/${r.id}`).set({ orderStatus: "ready" }, { merge: true });
+        await db.doc(`stores/${S}/orders/${r.id}`).set({ status: "ready", readyAt: now() }, { merge: true });
+        await reserve.onOrderStatus({ db, storeId: S, orderId: r.id, to: "ready", now: now() });
       }
     }
   }
