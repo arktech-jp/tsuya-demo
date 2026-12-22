@@ -2138,6 +2138,27 @@
     }
   });
 
+  // app/functions/shared/fontSize.js
+  var require_fontSize = __commonJS({
+    "app/functions/shared/fontSize.js"(exports, module) {
+      "use strict";
+      init_proc();
+      var FS_LEVELS = [
+        { v: "0", name: "\u30B9\u30DE\u30DB\u306B\u5408\u308F\u305B\u308B", k: 1 },
+        { v: "1", name: "\u6A19\u6E96", k: 1 },
+        { v: "2", name: "\u5927\u304D\u3081", k: 1.3 },
+        { v: "3", name: "\u7279\u5927", k: 1.6 },
+        { v: "4", name: "\u6700\u5927", k: 2 }
+      ];
+      var PREFS_KEY = "tsuya-prefs";
+      var FS_VALUES = ["0", "1", "2", "3", "4"];
+      var FS_MAX_PX = 32;
+      var cleanFs = (v) => typeof v === "string" && FS_VALUES.includes(v) ? v : "";
+      var bigOf = (ratio) => ratio >= 1.85 ? "3" : ratio >= 1.45 ? "2" : ratio >= 1.15 ? "1" : "0";
+      module.exports = { PREFS_KEY, FS_LEVELS, FS_VALUES, FS_MAX_PX, cleanFs, bigOf };
+    }
+  });
+
   // app/functions/shared/reserve.js
   var require_reserve = __commonJS({
     "app/functions/shared/reserve.js"(exports, module) {
@@ -2145,6 +2166,7 @@
       init_proc();
       var { jstParts, businessDay } = require_businessDay();
       var { inWindows } = require_schedule();
+      var { cleanFs, PREFS_KEY } = require_fontSize();
       var RESERVE_STATUS = {
         HOLD: "hold",
         // 枠を押さえた（支払い待ち。10分で戻る）
@@ -2599,7 +2621,6 @@
         const t = raw.normalize("NFKC").trim();
         return t && [...t].length <= BADGE_MAX && !BAD_CHARS.test(t) ? t : "";
       }
-      var PREFS_KEY = "tsuya-prefs";
       function cleanPrefTab(t) {
         if (typeof t !== "string") return "";
         const n = t.normalize("NFKC").trim();
@@ -2609,8 +2630,8 @@
       var cleanLastPay = (v) => LAST_PAY_METHODS.includes(v) ? v : "";
       function prefsToKeep(p) {
         const x = p && typeof p === "object" ? p : {};
-        const out = { v: 1, name: cleanName(x.name) || "", pick: PICKUP_TYPES.includes(x.pick) ? x.pick : "", tab: cleanPrefTab(x.tab), lastPay: cleanLastPay(x.lastPay) };
-        return out.name || out.pick || out.tab || out.lastPay ? out : null;
+        const out = { v: 1, name: cleanName(x.name) || "", pick: PICKUP_TYPES.includes(x.pick) ? x.pick : "", tab: cleanPrefTab(x.tab), lastPay: cleanLastPay(x.lastPay), fs: cleanFs(x.fs), fsAsked: x.fsAsked === true };
+        return out.name || out.pick || out.tab || out.lastPay || out.fs || out.fsAsked ? out : null;
       }
       function prefsFromKept(raw) {
         let k = raw;
@@ -2622,7 +2643,7 @@
           }
         }
         if (!k || typeof k !== "object" || k.v !== 1) return null;
-        return { name: cleanName(k.name) || "", pick: PICKUP_TYPES.includes(k.pick) ? k.pick : "", tab: cleanPrefTab(k.tab), lastPay: cleanLastPay(k.lastPay) };
+        return { name: cleanName(k.name) || "", pick: PICKUP_TYPES.includes(k.pick) ? k.pick : "", tab: cleanPrefTab(k.tab), lastPay: cleanLastPay(k.lastPay), fs: cleanFs(k.fs), fsAsked: k.fsAsked === true };
       }
       function readyText(noText) {
         return "\u756A\u53F7 " + noText + " \u304C\u3067\u304D\u3042\u304C\u308A\u307E\u3057\u305F\u3002\u30B9\u30BF\u30C3\u30D5\u306B\u753B\u9762\u3092\u898B\u305B\u3066\u304A\u53D7\u3051\u53D6\u308A\u304F\u3060\u3055\u3044";
