@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>成城 つや ご注文・ご予約（体験版）</title>
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.webmanifest?v=9abb8ee915">
+<link rel="manifest" href="manifest.webmanifest?v=3e72931bd1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="成城 つや">
 <meta name="theme-color" content="#f6f3ec">
 <link rel="icon" href="img/logo.png">
-<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=9abb8ee915">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=9abb8ee915">
+<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=3e72931bd1">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3e72931bd1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&display=swap">
@@ -396,6 +396,8 @@ body.ready .keep{background:rgba(255,253,248,.7);border-color:#e2d3b2}
 .opn.off i{background:var(--muted)}
 .btn2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn2 .ghost{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
+/* 大きめ以上は1列（「お問い合わせ」が折れないように） */
+html:not([data-big="0"]):is([data-big]) .btn2{grid-template-columns:1fr}
 .lst{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 16px}
 .lst .rw{font-size:min(.9375rem,26px);padding:12px 0}
 .lst a{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid var(--line);font-weight:700;font-size:.9375rem;color:var(--ink);text-decoration:none}
@@ -501,7 +503,7 @@ html:is([data-big="2"],[data-big="3"]) .paybar{position:static;margin-top:20px;b
 .fsset h2{margin:0;font-size:.9375rem;font-weight:700;color:var(--muted2)}
 </style>
 <!-- 文字の大きさ（0028）：初めの描画の前に当てる（外のファイルの普通の script。CSP の script-src 'self' のまま） -->
-<script src="fs-boot.js?v=9abb8ee915"></script>
+<script src="fs-boot.js?v=3e72931bd1"></script>
 </head>
 <body>
 <!-- 上の帯（0026）：メニューは小さなロゴ、ほかの画面は見出しの字。もどるは見出しの左 -->
@@ -516,8 +518,8 @@ html:is([data-big="2"],[data-big="3"]) .paybar{position:static;margin-top:20px;b
 </nav>
 <div id="layer"></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="demo-clock.js?v=9abb8ee915"></script>
-<script src="demo-backend.js?v=9abb8ee915"></script>
-<script type="module" src="reserve.js?v=9abb8ee915"></script>
+<script src="demo-clock.js?v=3e72931bd1"></script>
+<script src="demo-backend.js?v=3e72931bd1"></script>
+<script type="module" src="reserve.js?v=3e72931bd1"></script>
 </body>
 </html>
