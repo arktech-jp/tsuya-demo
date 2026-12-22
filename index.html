@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>成城 つや ご注文・ご予約（体験版）</title>
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.webmanifest?v=4d586f9a9f">
+<link rel="manifest" href="manifest.webmanifest?v=9abb8ee915">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="成城 つや">
 <meta name="theme-color" content="#f6f3ec">
 <link rel="icon" href="img/logo.png">
-<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=4d586f9a9f">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=4d586f9a9f">
+<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png?v=9abb8ee915">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=9abb8ee915">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&display=swap">
@@ -405,8 +405,8 @@ body.ready .keep{background:rgba(255,253,248,.7);border-color:#e2d3b2}
 .cap2{font-size:.8125rem;font-weight:700;color:var(--muted);margin:4px 4px -6px}
 
 /* ===== 文字の大きさ（0028。スマホに合わせる／標準100%／大きめ130%／特大160%／最大200%） =====
-   fs-boot.js（web/src/_fontSize.js）が html に data-fs（選んだ段）・--sys（iPhone の本体の文字の大きさ）・--k（今の根の大きさの比）・data-big（並びの段）を付ける。
-   段を選んだ時は 16px × 倍率に固定。「スマホに合わせる」の時だけ min(100% × 本体, 32px)（Android・Chrome は本体の設定が 100% に入る。iPhone は --sys で掛ける）。
+   fs-boot.js（web/src/_fontSize.js）が html に data-fs（選んだ段）・--sys（iPhone・Android のアプリの本体の文字の大きさ）・--k（今の根の大きさの比）・data-big（並びの段）を付ける。
+   段を選んだ時は 16px × 倍率に固定。「スマホに合わせる」の時だけ min(100% × 本体, 32px)（Android・Chrome は本体の設定が 100% に入る。iPhone と Android のアプリ（0029。名乗りの倍率）は --sys で掛ける）。
    本文は倍率どおり（rem）・見出しは伸びを半分（calc(H × (8px + .5rem))）・受け取り番号と合計の数字は上限つき。標準は今の画面と同じ寸法 */
 html{--k:1;--sys:1;font-size:min(calc(100% * var(--sys)),32px)}
 html[data-fs="1"]{font-size:16px}html[data-fs="2"]{font-size:20.8px}html[data-fs="3"]{font-size:25.6px}html[data-fs="4"]{font-size:32px}
@@ -501,7 +501,7 @@ html:is([data-big="2"],[data-big="3"]) .paybar{position:static;margin-top:20px;b
 .fsset h2{margin:0;font-size:.9375rem;font-weight:700;color:var(--muted2)}
 </style>
 <!-- 文字の大きさ（0028）：初めの描画の前に当てる（外のファイルの普通の script。CSP の script-src 'self' のまま） -->
-<script src="fs-boot.js?v=4d586f9a9f"></script>
+<script src="fs-boot.js?v=9abb8ee915"></script>
 </head>
 <body>
 <!-- 上の帯（0026）：メニューは小さなロゴ、ほかの画面は見出しの字。もどるは見出しの左 -->
@@ -516,8 +516,8 @@ html:is([data-big="2"],[data-big="3"]) .paybar{position:static;margin-top:20px;b
 </nav>
 <div id="layer"></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="demo-clock.js?v=4d586f9a9f"></script>
-<script src="demo-backend.js?v=4d586f9a9f"></script>
-<script type="module" src="reserve.js?v=4d586f9a9f"></script>
+<script src="demo-clock.js?v=9abb8ee915"></script>
+<script src="demo-backend.js?v=9abb8ee915"></script>
+<script type="module" src="reserve.js?v=9abb8ee915"></script>
 </body>
 </html>
